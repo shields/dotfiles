@@ -112,6 +112,11 @@ publisher sets (npm and crates.io stamp the time themselves). Go modules under
 at `@latest` without waiting. As brew bundle
 does, they leave alone a go binary built from a checkout and a crate installed
 from a path, and replace a crate installed from git.
+When `--remove-modules` drops a module, `dropped_packages_remove` runs before
+the new selection is saved, so a failure leaves the same command to retry it.
+`brew bundle cleanup` skips an npm, cargo or go type that no selected module
+lists, so for each such type it calls `npm_remove_global`, `cargo_remove_global`
+or `go_remove_global` on the dropped modules' packages.
 `completion_install` writes the zsh completions of cf and ghist into
 `$ZSH_CACHE_DIR/completions` (the directory `.zshrc` puts on `fpath`), so no
 tool runs at shell startup to generate them.

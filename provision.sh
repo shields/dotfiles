@@ -64,6 +64,13 @@ fi
 if [[ $modules_status -ne 0 ]]; then
     exit "$modules_status"
 fi
+# Before the selection is saved, so that rerunning the same command retries a
+# failed removal, and before brew bundle cleanup removes rustup with dev.
+if [[ -n $modules_dropped && $have_brew -eq 1 ]]; then
+    rustup_prefix=$("$brew_found" --prefix rustup)
+    HOMEBREW_DOTFILES_BREW_MODULES=${modules_selection:-none} PATH="${brew_found%/*}:$rustup_prefix/bin:$PATH" \
+        dropped_packages_remove "$dotfiles_root/brew" "$modules_dropped"
+fi
 modules_persist "$selection_file" "$modules_selection"
 # Brew drops empty HOMEBREW_* variables, so an empty selection is written as none.
 export HOMEBREW_DOTFILES_BREW_MODULES=${modules_selection:-none}
@@ -231,9 +238,10 @@ if modules_has "$modules_selection" cloud; then
 else
     completion_remove cf
 fi
-# cargo installs into CARGO_HOME, which this script's PATH need not include.
+# cargo's bin directory need not be on this script's PATH.
 if modules_has "$modules_selection" dev; then
-    completion_install ghist "${CARGO_HOME:-$HOME/.cargo}/bin/ghist" --completions zsh
+    cargo_bin=$(cargo_bin_dir)
+    completion_install ghist "$cargo_bin/ghist" --completions zsh
 else
     completion_remove ghist
 fi

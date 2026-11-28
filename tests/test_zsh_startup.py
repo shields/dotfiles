@@ -771,6 +771,7 @@ done > "$HOME/{name}-env"
 for name in {proxy_names}; do
     eval "printf '%s=%s\\n' $name \\"\\${{$name-unset}}\\""
 done > "$HOME/{name}-proxy-env"
+[ -z "${{CLAUDE_STUB_WRITES-}}" ] || : > "$TMPDIR/written"
 exit "${{CLAUDE_STUB_STATUS:-0}}"
 """
 CLAUDE_STUB = AGENT_STUB.format(
@@ -1121,6 +1122,28 @@ def test_agents_start_without_cloudflare_credentials_when_there_is_no_token(
         shell.env[name] = f"inherited-{name}"
     agent = run_agent(shell, launcher)
     assert set(cloudflare_seen(shell, agent).values()) == {"unset"}
+
+
+@pytest.mark.parametrize("launcher", ["c", "cg"])
+@pytest.mark.parametrize("marker", [True, False])
+def test_claude_sessions_leave_no_unused_tmpdir(
+    shell: Shell, launcher: str, *, marker: bool
+) -> None:
+    stub_claude(shell, LINUX, marker=marker)
+    shell.write(".config/secrets/FIREWORKS_API_KEY", f"{FIREWORKS_KEY}\n")
+    shell.env["CLAUDE_STUB_STATUS"] = "7"
+    assert shell.run(f"{launcher} -p hi").returncode == 7
+    shell.write(".config/secrets/CLOUDFLARE_API_TOKEN", "cf_one cf_two\n")
+    assert shell.run(f"{launcher} -p hi").returncode == 1
+    assert list((shell.home / "scratch").iterdir()) == []
+
+
+def test_a_claude_session_keeps_the_tmpdir_it_wrote_in(shell: Shell) -> None:
+    stub_claude(shell, LINUX, marker=False)
+    shell.env["CLAUDE_STUB_WRITES"] = "1"
+    _ = shell.run_command("c -p hi")
+    tmpdir = Path((shell.home / "claude-tmpdir").read_text())
+    assert (tmpdir / "written").exists()
 
 
 @pytest.mark.parametrize("launcher", CLOUDFLARE_LAUNCHERS)

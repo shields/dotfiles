@@ -468,23 +468,28 @@ _startup_overrides() {
     # Start Claude with a per-session tmpdir and sandbox write permit for it.
     # $1 is the launcher's name and $2 more settings JSON, starting with a comma.
     _claude_start() {
-        local launcher=$1 extra=$2 tmpdir
+        local launcher=$1 extra=$2 tmpdir exit_code
+        local -a nonempty
         shift 2
         tmpdir=$(mktemp -d "${${TMPDIR:-/tmp}%/}/claude.XXXXXX") || return 1
         # A throwaway environment's managed settings choose the permission mode
         # and turn the sandbox off, and the flags below would override them.
         if [[ "$OSTYPE" == linux* && -e "${DOTFILES_THROWAWAY_MARKER:-/etc/cog-throwaway}" ]]; then
             _agent_run "$launcher" env TMPDIR="$tmpdir" claude --model=opus --effort high --settings "{\"ultracode\":true$extra}" "$@"
-            return
+        else
+            # Permit sandbox writes to this session's tmpdir; scoped to this run only.
+            # cg's key is in claude's environment, which sandboxed commands inherit
+            # unless the sandbox unsets it.
+            local sandbox="\"filesystem\":{\"allowWrite\":[\"$tmpdir\"]},\"credentials\":{\"envVars\":[{\"name\":\"ANTHROPIC_AUTH_TOKEN\",\"mode\":\"deny\"}]}"
+            _agent_run "$launcher" env TMPDIR="$tmpdir" claude \
+                --model=opus --effort high \
+                --permission-mode=auto \
+                --settings "{\"ultracode\":true$extra,\"sandbox\":{$sandbox}}" "$@"
         fi
-        # Permit sandbox writes to this session's tmpdir; scoped to this run only.
-        # cg's key is in claude's environment, which sandboxed commands inherit
-        # unless the sandbox unsets it.
-        local sandbox="\"filesystem\":{\"allowWrite\":[\"$tmpdir\"]},\"credentials\":{\"envVars\":[{\"name\":\"ANTHROPIC_AUTH_TOKEN\",\"mode\":\"deny\"}]}"
-        _agent_run "$launcher" env TMPDIR="$tmpdir" claude \
-            --model=opus --effort high \
-            --permission-mode=auto \
-            --settings "{\"ultracode\":true$extra,\"sandbox\":{$sandbox}}" "$@"
+        exit_code=$?
+        nonempty=($tmpdir(NF))
+        (( $#nonempty )) || rmdir -- "$tmpdir"
+        return $exit_code
     }
     # On a Mac where cog proxy enable has run, c reaches Anthropic through cog's
     # gateway with an account from its pool, and holds only the placeholder.

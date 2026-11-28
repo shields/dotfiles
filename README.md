@@ -287,7 +287,9 @@ that are selected.
   no optional modules.
 - Naming fewer modules than are installed would uninstall their packages, so
   `provision.sh` stops and prints what `brew bundle cleanup` would uninstall.
-  Pass `--remove-modules` to go ahead.
+  Pass `--remove-modules` to go ahead. That also uninstalls a dropped module's
+  npm, cargo or go packages when no remaining module lists any of that type,
+  which `brew bundle cleanup` leaves alone and its preview leaves out.
 - A module added to `brew/` is not installed on a machine that has a saved
   selection until you name it once, for example
   `./provision.sh dev cloud newmodule`.

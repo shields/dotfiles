@@ -253,6 +253,8 @@ def test_a_registry_answer_without_times_tag_or_versions_fails(
 
 
 FAKE_CARGO = """#!/bin/sh
+printf '%s|%s|%s\\n' "${CARGO_HOME-unset}" "${CARGO_INSTALL_ROOT-unset}" \\
+    "${RUSTUP_HOME-unset}" >> "$FAKE_LOG.env"
 case "$1 $2" in
 "install --list")
     [ -z "${FAKE_CARGO_LIST_FAILS-}" ] && cat "$FAKE_LIST" ;;
@@ -334,6 +336,12 @@ class Cargo:
     def installs(self) -> list[str]:
         return [call for call in self.calls if not call.startswith("curl ")]
 
+    @property
+    def environments(self) -> list[str]:
+        """CARGO_HOME, CARGO_INSTALL_ROOT and RUSTUP_HOME of each cargo run."""
+        log = self.log.with_name(self.log.name + ".env")
+        return log.read_text().splitlines() if log.exists() else []
+
 
 @pytest.fixture
 def ghist(tmp_path: Path, npm_global_root: Path) -> Cargo:
@@ -393,6 +401,48 @@ def test_a_crate_installed_from_git_is_replaced(ghist: Cargo) -> None:
     _ = ghist.list.write_text(f"ghist v0.10.0 ({origin}):\n    ghist\n")
     assert ghist.run().returncode == 0
     assert ghist.installs == [ghist.install("0.10.0")]
+
+
+def test_cargo_runs_with_brew_bundles_cargo_settings(
+    tmp_path: Path, ghist: Cargo
+) -> None:
+    ghist.env |= {
+        "CARGO_HOME": "/ambient/cargo",
+        "HOMEBREW_CARGO_HOME": str(tmp_path / "cargo home"),
+        "HOMEBREW_CARGO_INSTALL_ROOT": str(tmp_path / "root"),
+        "HOMEBREW_RUSTUP_HOME": "",
+    }
+    ghist.publish({"0.10.0": 10})
+    assert ghist.run().returncode == 0
+    settings = f"{tmp_path}/cargo home|{tmp_path}/root|"
+    assert ghist.environments == [settings, settings]
+    assert ghist.installs == [ghist.install("0.10.0")]
+
+
+def test_cargo_keeps_its_own_settings_without_brew_bundles(ghist: Cargo) -> None:
+    ghist.env |= {"CARGO_HOME": "/ambient/cargo", "RUSTUP_HOME": "/ambient/rustup"}
+    ghist.publish({"0.10.0": 10})
+    assert ghist.run().returncode == 0
+    assert ghist.environments == ["/ambient/cargo|unset|/ambient/rustup"] * 2
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({}, "/h/.cargo/bin"),
+        ({"CARGO_HOME": "/c"}, "/c/bin"),
+        ({"CARGO_HOME": "/c", "HOMEBREW_CARGO_HOME": "/hc"}, "/hc/bin"),
+        ({"CARGO_HOME": "/c", "CARGO_INSTALL_ROOT": "/r"}, "/r/bin"),
+        ({"CARGO_INSTALL_ROOT": "/r", "HOMEBREW_CARGO_INSTALL_ROOT": "/hr"}, "/hr/bin"),
+        ({"HOMEBREW_CARGO_HOME": "/hc", "CARGO_INSTALL_ROOT": "/r"}, "/r/bin"),
+    ],
+)
+def test_the_cargo_bin_directory_follows_cargos_install_root(
+    env: dict[str, str], expected: str
+) -> None:
+    result = bash({"PATH": "/usr/bin:/bin", "HOME": "/h", **env}, "cargo_bin_dir")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"{expected}\n"
 
 
 def test_another_crates_binary_of_the_same_name_is_not_the_crate(
@@ -853,6 +903,106 @@ def test_a_failing_go_install_fails(goimports: Go) -> None:
     goimports.spec["install_fails"] = True
     assert goimports.run().returncode != 0
     assert goimports.installs == [f"install {GOIMPORTS}@v0.21.0"]
+
+
+def test_go_remove_global_removes_only_the_packages_own_binary(
+    tmp_path: Path,
+) -> None:
+    go = Go(tmp_path, GOIMPORTS)
+    go.install_binary("goimports", GOIMPORTS, f"{TOOLS}\tv0.21.0\th1:sum=")
+    go.install_binary("gofumpt", "mvdan.cc/gofumpt", "mvdan.cc/gofumpt\tv0.7.0\th1:x=")
+    go.install_other_file("lefthook", "not a Go executable")
+    _ = go.spec_file.write_text(json.dumps({**go.spec, "modules": {}}))
+    for package in (GOIMPORTS, "example.com/x/gofumpt", "example.com/lefthook"):
+        result = bash(go.env, "go_remove_global", package)
+        assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in go.gobin.iterdir()) == ["gofumpt", "lefthook"]
+
+
+FAKE_BUNDLE_LIST = """#!/bin/sh
+printf 'brew %s\\n' "$*" >> "$FAKE_DIR/log"
+[ "$1 $2" = "bundle list" ] || exit 64
+case "${4-}" in
+"") cat "$FAKE_DIR/selected.${3#--}" 2>/dev/null ;;
+--file=*) cat "$FAKE_DIR/$(basename "${4#--file=}").${3#--}" 2>/dev/null ;;
+*) exit 64 ;;
+esac
+exit 0
+"""
+FAKE_NPM_REMOVE = """#!/bin/sh
+case "$1 $2" in
+"root -g") echo "$FAKE_DIR/npmroot" ;;
+"uninstall -g") echo "npm $*" >> "$FAKE_DIR/log" ;;
+*) exit 64 ;;
+esac
+"""
+FAKE_CARGO_REMOVE = """#!/bin/sh
+case "$1" in
+install) [ "$2" = --list ] && cat "$FAKE_DIR/cargo-list" ;;
+uninstall) echo "cargo $*" >> "$FAKE_DIR/log" ;;
+*) exit 64 ;;
+esac
+"""
+
+
+def dropped_env(tmp_path: Path) -> dict[str, str]:
+    fakebin = tmp_path / "fakebin"
+    fakebin.mkdir()
+    for name, body in [
+        ("brew", FAKE_BUNDLE_LIST),
+        ("npm", FAKE_NPM_REMOVE),
+        ("cargo", FAKE_CARGO_REMOVE),
+    ]:
+        _ = (fakebin / name).write_text(body)
+        (fakebin / name).chmod(0o755)
+    npm_package = tmp_path / "npmroot/@scope/brave"
+    npm_package.mkdir(parents=True)
+    _ = (npm_package / "package.json").write_text("{}")
+    _ = (tmp_path / "cargo-list").write_text("freshl v1.0.0:\n    freshl\n")
+    return {"PATH": f"{fakebin}:/usr/bin:/bin", "FAKE_DIR": str(tmp_path)}
+
+
+def removals(tmp_path: Path) -> list[str]:
+    calls = (tmp_path / "log").read_text().splitlines()
+    return [call for call in calls if not call.startswith("brew ")]
+
+
+def test_a_dropped_modules_packages_go_with_the_last_module_of_their_type(
+    tmp_path: Path,
+) -> None:
+    env = dropped_env(tmp_path)
+    _ = (tmp_path / "dev.Brewfile.npm").write_text("@scope/brave\nabsent\n")
+    _ = (tmp_path / "dev.Brewfile.cargo").write_text("freshl\nnot-installed\n")
+    result = bash(env, "dropped_packages_remove", "/brew", "dev")
+    assert result.returncode == 0, result.stderr
+    assert removals(tmp_path) == [
+        "npm uninstall -g @scope/brave",
+        "cargo uninstall freshl",
+    ]
+    assert "brew bundle list --npm --file=/brew/dev.Brewfile" in (
+        (tmp_path / "log").read_text().splitlines()
+    )
+
+
+def test_a_type_that_a_selected_module_still_lists_is_left_to_brew_bundle(
+    tmp_path: Path,
+) -> None:
+    env = dropped_env(tmp_path)
+    _ = (tmp_path / "selected.npm").write_text("cf\n")
+    _ = (tmp_path / "selected.cargo").write_text("gitcalver\n")
+    _ = (tmp_path / "dev.Brewfile.npm").write_text("@scope/brave\n")
+    _ = (tmp_path / "dev.Brewfile.cargo").write_text("freshl\n")
+    result = bash(env, "dropped_packages_remove", "/brew", "dev")
+    assert result.returncode == 0, result.stderr
+    assert removals(tmp_path) == []
+
+
+def test_a_failed_removal_fails(tmp_path: Path) -> None:
+    env = dropped_env(tmp_path)
+    _ = (tmp_path / "dev.Brewfile.cargo").write_text("freshl\n")
+    _ = (tmp_path / "cargo-list").unlink()
+    result = bash(env, "dropped_packages_remove", "/brew", "dev")
+    assert result.returncode != 0
 
 
 @final

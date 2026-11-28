@@ -63,10 +63,41 @@ console.log(version);
     fi
 }
 
+# usage: npm_remove_global PACKAGE
+npm_remove_global() {
+    local package=$1 global_root
+    global_root=$(npm root -g) || return 1
+    if [[ -e $global_root/$package/package.json ]]; then
+        npm uninstall -g "$package" || return 1
+    fi
+}
+
+# usage: cargo_with_brew_env ARGS...
+# brew bundle runs cargo with CARGO_HOME, CARGO_INSTALL_ROOT and RUSTUP_HOME
+# from whichever of HOMEBREW_CARGO_HOME, HOMEBREW_CARGO_INSTALL_ROOT and
+# HOMEBREW_RUSTUP_HOME are set, and with the ambient value of the others.
+cargo_with_brew_env() {
+    env ${HOMEBREW_CARGO_HOME+"CARGO_HOME=$HOMEBREW_CARGO_HOME"} \
+        ${HOMEBREW_CARGO_INSTALL_ROOT+"CARGO_INSTALL_ROOT=$HOMEBREW_CARGO_INSTALL_ROOT"} \
+        ${HOMEBREW_RUSTUP_HOME+"RUSTUP_HOME=$HOMEBREW_RUSTUP_HOME"} \
+        cargo "$@"
+}
+
+# usage: cargo_bin_dir
+# Where cargo_with_brew_env's cargo install puts binaries. An install.root in
+# cargo's configuration is not followed, since no stable cargo command reports it.
+cargo_bin_dir() {
+    local root=${HOMEBREW_CARGO_INSTALL_ROOT-${CARGO_INSTALL_ROOT-}}
+    local home=${HOMEBREW_CARGO_HOME-${CARGO_HOME-}}
+    printf '%s/bin\n' "${root:-${home:-$HOME/.cargo}}"
+}
+
 # usage: cargo_install_global CRATE
-# A version without a publish time in the index counts as new. brew bundle
-# counts a crate installed from a path as installed and one from git as not, so
-# this leaves the first alone and replaces the second.
+# CRATE is a crates.io crate: brew bundle list prints a cargo entry's name
+# without its source:, so tests/test_provision.py keeps source: out of the
+# Brewfiles. A version without a publish time in the index counts as new. brew
+# bundle counts a crate installed from a path as installed and one from git as
+# not, so this leaves the first alone and replaces the second.
 cargo_install_global() {
     local crate=$1 list installed lower index_path index global_root version
     local pick='
@@ -84,7 +115,7 @@ if (!version) {
 }
 console.log(version);
 '
-    list=$(cargo install --list) || return 1
+    list=$(cargo_with_brew_env install --list) || return 1
     installed=$(awk -v name="$crate" '/^[^ ]/ && $1 == name { print (NF == 2 ? substr($2, 2, length($2) - 2) : $3 ~ /^\(\// ? "(path)" : "(git)") }' <<<"$list") || return 1
     [[ $installed != "(path)" ]] || return 0
     lower=$(tr '[:upper:]' '[:lower:]' <<<"$crate") || return 1
@@ -97,8 +128,53 @@ console.log(version);
     global_root=$(npm root -g) || return 1
     version=$(printf '%s\n' "$index" | node -e "$pick" "$global_root" "$crate" "$release_cooldown_days") || return 1
     if [[ $installed != "$version" ]]; then
-        cargo install --locked "$crate" --version "=$version" || return 1
+        cargo_with_brew_env install --locked "$crate" --version "=$version" || return 1
     fi
+}
+
+# usage: cargo_remove_global CRATE
+cargo_remove_global() {
+    local crate=$1 list installed
+    list=$(cargo_with_brew_env install --list) || return 1
+    installed=$(awk -v name="$crate" '/^[^ ]/ && $1 == name' <<<"$list") || return 1
+    if [[ -n $installed ]]; then
+        cargo_with_brew_env uninstall "$crate" || return 1
+    fi
+}
+
+# usage: go_global_binary PACKAGE
+# Where go install puts PACKAGE's binary, with the caller's GOBIN and GOPATH.
+go_global_binary() {
+    local package=$1 name gobin gopath
+    name=${package##*/}
+    if [[ $name =~ ^v[1-9][0-9]*$ && $name != v1 ]]; then
+        name=${package%/*}
+        name=${name##*/}
+    fi
+    gobin=$(go env GOBIN) || return 1
+    if [[ -z $gobin ]]; then
+        gopath=$(go env GOPATH) || return 1
+        gobin=${gopath%%:*}/bin
+    fi
+    printf '%s\n' "$gobin/$name"
+}
+
+# usage: go_build_info BINARY
+# Prints go version -m's report, or nothing for a file that brew bundle does not
+# count as a Go executable.
+go_build_info() {
+    local binary=$1 info
+    if info=$(go version -m "$binary" 2>&1); then
+        printf '%s\n' "$info"
+        return
+    fi
+    case ${info#"$binary: could not read Go build info from $binary: "} in
+    "not a Go executable" | "unrecognized file format") ;;
+    *)
+        printf '%s\n' "$info" >&2
+        return 1
+        ;;
+    esac
 }
 
 # usage: go_install_global PACKAGE
@@ -111,29 +187,11 @@ console.log(version);
 go_install_global() {
     local GOBIN=${HOMEBREW_GOBIN-} GOPATH=${HOMEBREW_GOPATH-}
     export GOBIN GOPATH
-    local package=$1 name gobin gopath binary info fields ipath imodule iversion isum
+    local package=$1 binary info fields ipath imodule iversion isum
     local installed='' module error versions candidates candidate found version='' now cutoff
-    name=${package##*/}
-    if [[ $name =~ ^v[1-9][0-9]*$ && $name != v1 ]]; then
-        name=${package%/*}
-        name=${name##*/}
-    fi
-    gobin=$(go env GOBIN) || return 1
-    if [[ -z $gobin ]]; then
-        gopath=$(go env GOPATH) || return 1
-        gobin=${gopath%%:*}/bin
-    fi
-    binary=$gobin/$name
+    binary=$(go_global_binary "$package") || return 1
     if [[ -f $binary && -x $binary && ! -L $binary ]]; then
-        if ! info=$(go version -m "$binary" 2>&1); then
-            case ${info#"$binary: could not read Go build info from $binary: "} in
-            "not a Go executable" | "unrecognized file format") info= ;;
-            *)
-                printf '%s\n' "$info" >&2
-                return 1
-                ;;
-            esac
-        fi
+        info=$(go_build_info "$binary") || return 1
         fields=$(awk -F '\t' '$2 == "path" { path = $3 } $2 == "mod" { mod = $3 " " $4 " " $5 } END { print path, mod }' <<<"$info") || return 1
         read -r ipath imodule iversion isum <<<"$fields"
         if [[ $ipath == "$package" ]]; then
@@ -182,6 +240,38 @@ go_install_global() {
     if [[ $installed != "$version" ]]; then
         go install "$package@$version" || return 1
     fi
+}
+
+# usage: go_remove_global PACKAGE
+go_remove_global() {
+    local GOBIN=${HOMEBREW_GOBIN-} GOPATH=${HOMEBREW_GOPATH-}
+    export GOBIN GOPATH
+    local package=$1 binary info ipath
+    binary=$(go_global_binary "$package") || return 1
+    [[ -f $binary && -x $binary && ! -L $binary ]] || return 0
+    info=$(go_build_info "$binary") || return 1
+    ipath=$(awk -F '\t' '$2 == "path" { print $3 }' <<<"$info") || return 1
+    if [[ $ipath == "$package" ]]; then
+        rm -f "$binary" || return 1
+    fi
+}
+
+# usage: dropped_packages_remove BREW_DIR MODULES
+# brew bundle cleanup removes the npm, cargo or go packages that no selected
+# module lists only while some selected module lists one of that type. For a
+# type that none lists any more, this removes the dropped modules' packages.
+dropped_packages_remove() {
+    local dir=$1 modules=$2 type module listed package
+    for type in npm cargo go; do
+        listed=$(brew bundle list "--$type") || return 1
+        [[ -z $listed ]] || continue
+        for module in $modules; do
+            listed=$(brew bundle list "--$type" "--file=$dir/$module.Brewfile") || return 1
+            for package in $listed; do
+                "${type}_remove_global" "$package" || return 1
+            done
+        done
+    done
 }
 
 # The directory that Oh My Zsh's generated completions live in, as .zshrc

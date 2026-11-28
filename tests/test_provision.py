@@ -842,15 +842,20 @@ def test_the_ghist_completion_follows_the_dev_module_from_cargos_directory() -> 
         r'^if modules_has "\$modules_selection" dev; then', find(r"^brew autoremove")
     )
     assert block(guard) == [
-        (
-            'completion_install ghist "${CARGO_HOME:-$HOME/.cargo}/bin/ghist" '
-            "--completions zsh"
-        ),
+        "cargo_bin=$(cargo_bin_dir)",
+        'completion_install ghist "$cargo_bin/ghist" --completions zsh',
         "else",
         "completion_remove ghist",
     ]
     assert guard < find(r"^if ! chezmoi ")
     assert 'cargo "ghist"' in (REPO / "brew" / "dev.Brewfile").read_text()
+
+
+def test_cargo_entries_name_only_a_crates_io_crate() -> None:
+    for brewfile in sorted((REPO / "brew").glob("*.Brewfile")):
+        for line in brewfile.read_text().splitlines():
+            if line.startswith("cargo "):
+                assert re.fullmatch(r'cargo "[^"]+"', line), (brewfile.name, line)
 
 
 def test_cli_tool_functions_are_sourced_with_the_modules() -> None:
@@ -1609,3 +1614,46 @@ def test_model_pricing_is_installed_once_with_sudo(tmp_path: Path) -> None:
     _, calls = run_model_pricing(tmp_path)
     assert len(calls) == 2
     assert installed.read_bytes() == source.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("dropped", "have_brew", "called"),
+    [("dev", "1", True), ("", "1", False), ("dev", "0", False)],
+)
+def test_dropped_packages_are_removed_before_the_selection_is_saved(
+    tmp_path: Path, dropped: str, have_brew: str, *, called: bool
+) -> None:
+    guard = find(r"^if \[\[ -n \$modules_dropped && \$have_brew -eq 1 \]\]; then$")
+    body = block(guard)
+    assert find(r"^if \[\[ \$modules_status -ne 0 \]\]; then$") < guard
+    assert guard + len(body) + 2 == find(r"^modules_persist ")
+    brew = tmp_path / "homebrew/bin/brew"
+    brew.parent.mkdir(parents=True)
+    _ = brew.write_text('#!/bin/sh\n[ "$*" = "--prefix rustup" ] && echo /rustup\n')
+    brew.chmod(0o755)
+    log = tmp_path / "log"
+    lines = "\n".join(body)
+    script = f"""set -euo pipefail
+modules_dropped={dropped} have_brew={have_brew} brew_found={brew}
+modules_selection= dotfiles_root=/repo
+dropped_packages_remove() {{
+    printf '%s %s %s\\n' "$HOMEBREW_DOTFILES_BREW_MODULES" "$PATH" "$*" >{log}
+}}
+{LINES[guard]}
+{lines}
+fi
+"""
+    result = subprocess.run(
+        ["/bin/bash", "-c", script],
+        env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    if called:
+        path = f"{brew.parent}:/rustup/bin:/usr/bin:/bin"
+        assert log.read_text() == f"none {path} /repo/brew dev\n"
+    else:
+        assert not log.exists()
