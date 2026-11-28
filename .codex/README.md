@@ -80,7 +80,7 @@ and after the command words, so a new cf release that adds an uncovered shape
 fails that test. It expects a verdict from each command's HTTP method and
 category, but copies the money and member prefixes and the `auth` verbs from the
 hook, so a resource that is missing from both passes. CI installs the version
-that `tools/install_ci_tools.sh` pins; bump it by hand.
+that `tools/cf-version` pins; bump it by hand.
 
 `provision.sh` copies tracked files into `~/.codex/` and then trusts the hook
 definitions it installed, so `/hooks` shows `git_guard.py` as trusted after a

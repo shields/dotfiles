@@ -82,7 +82,7 @@ test-linux:
 	    tools/moby-seccomp-default.json >"$$stage/seccomp.json"; \
 	docker build --build-arg "MODULES=$(MODULES)" -t "$(LINUX_IMAGE)" -f tools/linux-test.Dockerfile "$$stage/tree"; \
 	docker run --rm --security-opt "seccomp=$$stage/seccomp.json" --security-opt systempaths=unconfined \
-	    "$(LINUX_IMAGE)" zsh -c 'bun install --frozen-lockfile && make actions-lock-install test lint'
+	    --env DOTFILES_FAIL_ON_SKIP=1 "$(LINUX_IMAGE)" zsh -c 'bun install --frozen-lockfile && make actions-lock-install test lint'
 
 lint: actions-lock-verify-local fmt-check lint-ts lint-python lint-shell
 

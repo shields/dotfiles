@@ -9,7 +9,7 @@
 # codex, cf, zsh-defer or zsh is missing, and DOTFILES_FAIL_ON_SKIP turns any
 # skip into a failure.
 #
-# cf, which npm installs, is pinned and bumped by hand:
+# cf, which npm installs, is pinned in tools/cf-version and bumped by hand:
 # tests/test_codex_policy.py checks the word lists of the cf policy against
 # every command in the installed package, so a release that adds a command the
 # lists miss would turn every run red until they are updated. Everything else
@@ -18,7 +18,7 @@
 
 set -euo pipefail
 
-cf_version=1.0.0-rc.5
+cf_version=$(<"$(dirname "${BASH_SOURCE[0]}")/cf-version")
 
 brew_prefix=/home/linuxbrew/.linuxbrew
 local_prefix=$HOME/.local

@@ -510,7 +510,9 @@ files that are not yet committed and scans them with gitleaks. It then builds
 `tools/linux-test.Dockerfile` for the machine's own architecture with that
 directory as the context, which runs `./provision.sh` just as on a Linux box,
 and finally runs `bun install --frozen-lockfile` and `make test lint` in the
-image as an unprivileged user. It fails if any step fails.
+image as an unprivileged user. The image also has the cf that
+`tools/cf-version` pins, as CI does, and any skipped test fails the run. It
+fails if any step fails.
 
 The Codex tests start Codex's bubblewrap sandbox, which Docker's defaults
 prevent, so the container runs with `/proc` unmasked (`systempaths=unconfined`)

@@ -196,6 +196,8 @@ def test_the_staged_tree_is_built_and_tested_in_the_image(layout: Layout) -> Non
         f"seccomp={context.parent}/seccomp.json",
         "--security-opt",
         "systempaths=unconfined",
+        "--env",
+        "DOTFILES_FAIL_ON_SKIP=1",
         "dotfiles-linux-test",
         "zsh",
         "-c",

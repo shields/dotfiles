@@ -49,4 +49,9 @@ RUN --mount=type=cache,target=/home/shields/.cache/Homebrew,id=homebrew-${TARGET
 # (brew --prefix awscli) makes the first interactive shell fetch.
 RUN /home/linuxbrew/.linuxbrew/bin/brew --prefix awscli >/dev/null
 
+# tests/test_codex_policy.py checks the hook against the cf that CI pins, which
+# the cloud module's cf need not be.
+RUN PATH="/home/linuxbrew/.linuxbrew/bin:$PATH" \
+    npm install --global --ignore-scripts "cf@$(cat tools/cf-version)"
+
 CMD ["sleep", "infinity"]

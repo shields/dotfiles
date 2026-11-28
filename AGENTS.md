@@ -22,14 +22,16 @@ limitations under the License.
 - **Linux tests**: `make test-linux` provisions a Debian 13 image in Docker and
   runs `make test lint` inside it, so it also covers uncommitted changes.
   `MODULES` selects Brewfile modules (`dev` by default, and `make test lint`
-  needs its tools). The first run takes tens of minutes.
+  needs its tools). The image also gets the cf that CI pins, and
+  `DOTFILES_FAIL_ON_SKIP=1` makes a skipped test fail there too. The first run
+  takes tens of minutes.
 - **CI**: `.github/workflows/ci.yml` runs `make lint build test` on
   ubuntu-26.04 as the "Lint and test" check, after `make ci-tools`
   (`tools/install_ci_tools.sh`) installs the tools the tests need and
   `make setup` installs the locked dependencies. `DOTFILES_FAIL_ON_SKIP=1` makes
   any skipped pytest test fail the run, so a test that needs a new tool needs it
   added to the script, not a skip. Zsh tests have no skip mechanism; keep it
-  that way. The script pins cf by version; bump it by hand. `zizmor.yml` audits
+  that way. `tools/cf-version` pins cf; bump it by hand. `zizmor.yml` audits
   the workflows.
 - **Formatting**: `make lint` runs `prettier --check .` and `make fmt` runs
   `prettier --write .`, so both cover every file type Prettier supports natively

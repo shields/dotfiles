@@ -1616,6 +1616,17 @@ def test_model_pricing_is_installed_once_with_sudo(tmp_path: Path) -> None:
     assert installed.read_bytes() == source.read_bytes()
 
 
+def test_ci_and_the_linux_test_image_install_the_one_pinned_cf() -> None:
+    version = (REPO / "tools/cf-version").read_text()
+    assert re.fullmatch(r"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?\n", version)
+    dockerfile = (REPO / "tools/linux-test.Dockerfile").read_text()
+    assert '"cf@$(cat tools/cf-version)"' in dockerfile
+    ci_tools = (REPO / "tools/install_ci_tools.sh").read_text()
+    assert re.findall(r"^cf_version=.*$", ci_tools, re.MULTILINE) == [
+        'cf_version=$(<"$(dirname "${BASH_SOURCE[0]}")/cf-version")'
+    ]
+
+
 @pytest.mark.parametrize(
     ("dropped", "have_brew", "called"),
     [("dev", "1", True), ("", "1", False), ("dev", "0", False)],

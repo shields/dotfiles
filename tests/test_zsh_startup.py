@@ -141,6 +141,7 @@ class Shell:
             TERM_PROGRAM="startup-test",
         )
         for name in (
+            "FPATH",
             "ZSH_CUSTOM",
             "ZSH_CACHE_DIR",
             "ZSH_COMPDUMP",
