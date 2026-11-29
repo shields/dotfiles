@@ -236,6 +236,15 @@ def valid:
                     and (.expires | ms))))
     );
 '
+# The gateway keeps a VM on one account until it nears a limit, so the current
+# account's figure for a window is bold when the pool, not that account, runs
+# ahead: when its use exceeds what its accounts sustain over the use-weighted
+# mean elapsed time of their windows. With u an account's use in percent, e the
+# time elapsed in its window, W the window's length and N the number of
+# accounts, that is Σu/E > 100·N/W for E = Σ(u·e)/Σu, with the division
+# cleared. Weighting keeps an old window with little use from crediting
+# capacity that its reset will forget. An account held for a refused token may
+# never serve again, so it is no capacity.
 # shellcheck disable=SC2016 # jq variables, not shell
 pool_render='
 def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;
@@ -249,14 +258,28 @@ select(valid)
     | (.accounts | map(.name | split("-")[0])) as $shorts
     | ($shorts | length == (unique | length)) as $unique
     | def left($exp; $win): ((($exp - $now) / 1000) | floor | clamp(0; $win));
-      def remaining($util; $exp; $win):
-        (($util * 100) | round | clamp(0; 100)) as $used
-        | (left($exp; $win)) as $left
-        | (if $used * $win > ($win - $left) * 100 then bold else "" end) as $style
-        | "\($style)\(100 - $used)%\(if $style == "" then "" else nobold end)";
+      def used: (. * 100) | round | clamp(0; 100);
+      (.accounts | map(select(.heldUntil != null and .heldUntil > $now
+          and .hold == "refused" | not))) as $serving
+      | ($serving | length) as $n
+      | def ahead($b; $win):
+          [$serving[]
+           | [.buckets[] | select(.bucket == $b and .expires > $now)] | .[0]
+           | select(. != null)
+           | (.utilization | used) as $u
+           | {u: $u, ue: ($u * ($win - left(.expires; $win)))}] as $live
+          | ($live | map(.u) | add // 0) as $su
+          | $su * $su * $win > 100 * $n * ($live | map(.ue) | add // 0);
+        {"5h": ahead("5h"; 18000), "7d": ahead("7d"; 604800),
+         "7d_oi": ahead("7d_oi"; 604800)} as $ahead
+      | def remaining($util; $b; $cur):
+          ($util | used) as $used
+          | (if $cur and $ahead[$b] then bold else "" end) as $style
+          | "\($style)\(100 - $used)%\(if $style == "" then "" else nobold end)";
       [ .accounts[] as $a
+        | ($a.name == $current) as $cur
         | (if $unique then ($a.name | split("-")[0]) else $a.name end) as $label
-        | (if $a.name == $current then "\(bold)\($label)\(nobold)" else $label end) as $name
+        | (if $cur then "\(bold)\($label)\(nobold)" else $label end) as $name
         | (if $a.heldUntil != null and $a.heldUntil > $now then
               ((($a.heldUntil - $now) / 1000) | floor) as $s
               | "\(if $a.hold == "refused" then "401" else "out" end) \(if $s >= 3600 then "\($s / 3600 | floor)h" else "\($s / 60 | floor)m" end)"
@@ -266,13 +289,13 @@ select(valid)
                 one("5h") as $five | one("7d") as $week | one("7d_oi") as $fable
                 | [ (if $five then
                         (left($five.expires; 18000)) as $s
-                        | "\(remaining($five.utilization; $five.expires; 18000)) \($s / 3600 | floor):\($s % 3600 / 60 | floor | two)"
+                        | "\(remaining($five.utilization; "5h"; $cur)) \($s / 3600 | floor):\($s % 3600 / 60 | floor | two)"
                      else empty end),
                     (if $week then
-                        "\(remaining($week.utilization; $week.expires; 604800)) \(left($week.expires; 604800) / 3600 | floor)h"
+                        "\(remaining($week.utilization; "7d"; $cur)) \(left($week.expires; 604800) / 3600 | floor)h"
                      else empty end),
                     (if $fable then
-                        "Fable \(remaining($fable.utilization; $fable.expires; 604800))"
+                        "Fable \(remaining($fable.utilization; "7d_oi"; $cur))"
                      else empty end)
                   ]
                 | if length == 0 then "??" else join(" ") end

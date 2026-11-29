@@ -690,11 +690,11 @@ def test_pooled_session_shows_each_account(statusline: Statusline) -> None:
         )
     )
     line = statusline.line({"model": {"display_name": "Fable 5.2"}, **OWN_SEGMENTS})
-    # 31% of the week is used 27 hours in, which is ahead of pace; the 6% of
-    # the Fable window is behind it.
+    # 31% of the week is used 27 hours in, which is ahead of one account's
+    # pace but not of two accounts'; the held account's capacity returns.
     assert line == (
         f" {LEFT} · Fable 5.2 · shields out 62h"
-        f" · {BOLD}shields2{NOBOLD} {BOLD}69%{NOBOLD} 141h Fable 94%"
+        f" · {BOLD}shields2{NOBOLD} 69% 141h Fable 94%"
     )
     assert OWN_TEXT not in line
     assert statusline.urls() == []
@@ -828,8 +828,8 @@ def test_remaining_percent_is_rounded_and_clamped(
     statusline: Statusline, used: float, text: str
 ) -> None:
     # 100 hours left means 40% of the week has gone; bold only if used more.
-    line = pooled(statusline, account("a", bucket("7d", used, 100 * HOUR)))
-    assert line == f" {LEFT} · a {text} 100h"
+    line = pooled(statusline, account("a", bucket("7d", used, 100 * HOUR)), current="a")
+    assert line == f" {LEFT} · {BOLD}a{NOBOLD} {text} 100h"
 
 
 @pytest.mark.parametrize(
@@ -879,8 +879,8 @@ def test_each_window_is_bold_when_usage_runs_ahead_of_it(
 ) -> None:
     pct = f"{100 - round(used * 100)}%"
     shown = f"{BOLD}{pct}{NOBOLD}" if ahead else pct
-    line = pooled(statusline, account("a", bucket(name, used, left)))
-    assert line == f" {LEFT} · a {text.format(shown)}"
+    line = pooled(statusline, account("a", bucket(name, used, left)), current="a")
+    assert line == f" {LEFT} · {BOLD}a{NOBOLD} {text.format(shown)}"
 
 
 @pytest.mark.parametrize(
@@ -891,18 +891,266 @@ def test_each_window_is_bold_when_usage_runs_ahead_of_it(
         ("7d_oi", WEEK / 2, "Fable {}"),
     ],
 )
+@pytest.mark.parametrize(("used", "ahead"), [(0.5, False), (0.51, True)])
 def test_run_rate_is_exact_at_the_boundary(
-    statusline: Statusline, name: str, left: float, text: str
+    statusline: Statusline,
+    name: str,
+    left: float,
+    text: str,
+    used: float,
+    *,
+    ahead: bool,
 ) -> None:
     # 50% used halfway through a window is not ahead; 51% is.
+    line = pooled(statusline, account("a", bucket(name, used, left)), current="a")
+    pct = f"{100 - round(used * 100)}%"
+    shown = text.format(f"{BOLD}{pct}{NOBOLD}" if ahead else pct)
+    assert line == f" {LEFT} · {BOLD}a{NOBOLD} {shown}"
+
+
+@pytest.mark.parametrize(
+    ("name", "left", "text"),
+    [
+        ("5h", FIVE_HOURS / 2, "{} 2:30"),
+        ("7d", WEEK / 2, "{} 84h"),
+        ("7d_oi", WEEK / 2, "Fable {}"),
+    ],
+)
+@pytest.mark.parametrize(("used", "ahead"), [(0.5, False), (0.51, True)])
+def test_pool_run_rate_is_exact_at_the_boundary(
+    statusline: Statusline,
+    name: str,
+    left: float,
+    text: str,
+    used: float,
+    *,
+    ahead: bool,
+) -> None:
+    # Two accounts halfway through their windows sustain 100% between them.
     line = pooled(
         statusline,
         account("a", bucket(name, 0.5, left)),
-        account("b", bucket(name, 0.51, left)),
+        account("b", bucket(name, used, left)),
+        current="b",
     )
-    on_pace = text.format("50%")
-    ahead = text.format(f"{BOLD}49%{NOBOLD}")
-    assert line == f" {LEFT} · a {on_pace} · b {ahead}"
+    pct = f"{100 - round(used * 100)}%"
+    shown = text.format(f"{BOLD}{pct}{NOBOLD}" if ahead else pct)
+    assert line == f" {LEFT} · a {text.format('50%')} · {BOLD}b{NOBOLD} {shown}"
+
+
+def current_7d(line: str) -> str:
+    segment = next(s for s in line.split(" · ") if s.startswith(f"{BOLD}"))
+    return segment.split(" ")[1]
+
+
+AHEAD = f"{BOLD}40%{NOBOLD}"
+
+
+def test_an_idle_account_keeps_the_pool_on_pace(statusline: Statusline) -> None:
+    # 60% used halfway through the week is ahead for one account, not for two.
+    line = pooled(
+        statusline, account("a", bucket("7d", 0.6, WEEK / 2)), account("b"), current="a"
+    )
+    assert line == f" {LEFT} · {BOLD}a{NOBOLD} 40% 84h · b ??"
+
+
+def test_elapsed_time_is_weighted_by_use(statusline: Statusline) -> None:
+    # The oldest window is nearly unused, so it does not stretch the pool's
+    # time: 63% over a use-weighted 1.26 days outruns two accounts.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.03, WEEK - 6.5 * 24 * HOUR)),
+        account("b", bucket("7d", 0.6, WEEK - 24 * HOUR)),
+        current="b",
+    )
+    assert line == f" {LEFT} · a 97% 12h · {BOLD}b{NOBOLD} {AHEAD} 144h"
+
+
+def test_a_reading_with_no_reset_does_not_hide_a_fast_account(
+    statusline: Statusline,
+) -> None:
+    # The gateway gives a reading with no reset an hour to live, which looks
+    # like a window nearly over.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.02, HOUR)),
+        account("b", bucket("7d", 0.6, WEEK - 24 * HOUR)),
+        current="b",
+    )
+    assert current_7d(line) == AHEAD
+
+
+@pytest.mark.parametrize(("hold", "ahead"), [("refused", True), ("limit", False)])
+def test_an_account_whose_token_is_refused_is_no_capacity(
+    statusline: Statusline, hold: str, *, ahead: bool
+) -> None:
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.6, WEEK / 2)),
+        account("b", held=5 * 60, hold=hold),
+        current="a",
+    )
+    assert current_7d(line) == (AHEAD if ahead else "40%")
+
+
+def test_a_refused_hold_that_has_ended_is_capacity_again(
+    statusline: Statusline,
+) -> None:
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.6, WEEK / 2)),
+        account("b", held=-5 * 60, hold="refused"),
+        current="a",
+    )
+    assert line == f" {LEFT} · {BOLD}a{NOBOLD} 40% 84h · b ??"
+
+
+def test_a_held_accounts_use_counts(statusline: Statusline) -> None:
+    # 100% and 10% halfway through the week outrun two accounts' 100%.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 1, WEEK / 2), held=WEEK / 2),
+        account("b", bucket("7d", 0.1, WEEK / 2)),
+        current="b",
+    )
+    assert line == f" {LEFT} · a out 84h · {BOLD}b{NOBOLD} {BOLD}90%{NOBOLD} 84h"
+
+
+def test_a_refused_accounts_use_does_not_count(statusline: Statusline) -> None:
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 1, WEEK / 2), held=5 * 60, hold="refused"),
+        account("b", bucket("7d", 0.1, WEEK / 2)),
+        account("c"),
+        current="b",
+    )
+    assert current_7d(line) == "90%"
+
+
+@pytest.mark.parametrize("left", [WEEK, WEEK + HOUR, 1])
+def test_no_use_is_never_ahead(statusline: Statusline, left: float) -> None:
+    line = pooled(statusline, account("a", bucket("7d", 0, left)), current="a")
+    assert BOLD + "100%" not in line
+
+
+@pytest.mark.parametrize("current", ["a", None, "elsewhere"])
+def test_only_the_current_accounts_figure_is_bold(
+    statusline: Statusline, current: str | None
+) -> None:
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.9, WEEK / 2)),
+        account("b", bucket("7d", 0.9, WEEK / 2)),
+        current=current,
+    )
+    a = f"{BOLD}a{NOBOLD} {BOLD}10%{NOBOLD}" if current == "a" else "a 10%"
+    assert line == f" {LEFT} · {a} 84h · b 10% 84h"
+
+
+def test_a_current_account_with_no_reading_shows_no_bold_figure(
+    statusline: Statusline,
+) -> None:
+    # The pool is ahead on the week, which the current account has no reading
+    # of, so its five hours must not take the bold.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.5, 0.9 * WEEK), held=WEEK / 2),
+        account("b", bucket("5h", 0.1, FIVE_HOURS / 2)),
+        current="b",
+    )
+    assert line == f" {LEFT} · a out 84h · {BOLD}b{NOBOLD} 90% 2:30"
+
+
+def test_an_expired_reading_counts_for_nothing(statusline: Statusline) -> None:
+    # Counted, the expired 100% would put the pool ahead.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 1, -HOUR)),
+        account("b", bucket("7d", 0.9, WEEK / 2)),
+        current="b",
+    )
+    assert line == f" {LEFT} · a ?? · {BOLD}b{NOBOLD} 10% 84h"
+
+
+def test_a_live_reading_after_an_expired_one_counts(statusline: Statusline) -> None:
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.2, -HOUR), bucket("7d", 1, WEEK / 2)),
+        account("b", bucket("7d", 0.1, WEEK / 2)),
+        current="b",
+    )
+    assert line == f" {LEFT} · a 0% 84h · {BOLD}b{NOBOLD} {BOLD}90%{NOBOLD} 84h"
+
+
+def test_the_first_live_reading_of_a_window_counts(statusline: Statusline) -> None:
+    # Counted, the second reading would put the pool ahead.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.3, WEEK / 2), bucket("7d", 1, WEEK / 2)),
+        account("b", bucket("7d", 0.1, WEEK / 2)),
+        current="a",
+    )
+    assert line == f" {LEFT} · {BOLD}a{NOBOLD} 70% 84h · b 90% 84h"
+
+
+@pytest.mark.parametrize(
+    ("other", "ahead"),
+    [
+        # 250% counts as 100%: with the current 10%, 110% outruns 100%.
+        (2.5, True),
+        # -50% counts as 0%, leaving 10% against 100%.
+        (-0.5, False),
+    ],
+)
+def test_use_is_clamped_before_it_is_summed(
+    statusline: Statusline, other: float, *, ahead: bool
+) -> None:
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", other, WEEK / 2)),
+        account("b", bucket("7d", 0.1, WEEK / 2)),
+        current="b",
+    )
+    assert current_7d(line) == (f"{BOLD}90%{NOBOLD}" if ahead else "90%")
+
+
+def test_a_reset_beyond_the_window_counts_no_elapsed_time(
+    statusline: Statusline,
+) -> None:
+    # Below zero, a's elapsed time would cancel b's and put the pool ahead.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.01, WEEK + 100 * HOUR)),
+        account("b", bucket("7d", 0.01, WEEK / 2)),
+        current="b",
+    )
+    assert current_7d(line) == "99%"
+
+
+def test_each_window_is_judged_for_the_pool_on_its_own(
+    statusline: Statusline,
+) -> None:
+    # Ahead on the five hours and on Fable, behind on the week.
+    line = pooled(
+        statusline,
+        account(
+            "a",
+            bucket("5h", 0.9, FIVE_HOURS / 2),
+            bucket("7d", 0.9, WEEK / 2),
+            bucket("7d_oi", 0.9, WEEK / 2),
+        ),
+        account(
+            "b",
+            bucket("5h", 0.2, FIVE_HOURS / 2),
+            bucket("7d", 0.05, WEEK / 2),
+            bucket("7d_oi", 0.5, WEEK / 2),
+        ),
+        current="a",
+    )
+    assert line == (
+        f" {LEFT} · {BOLD}a{NOBOLD} {BOLD}10%{NOBOLD} 2:30 10% 84h"
+        f" Fable {BOLD}10%{NOBOLD} · b 80% 2:30 95% 84h Fable 50%"
+    )
 
 
 def test_unusable_pool(statusline: Statusline) -> None:

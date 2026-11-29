@@ -491,16 +491,25 @@ the gateway has stopped using shows why and for how long: `out 62h` (or `42m`)
 when its limit rejected a request, `401 9m` when its token was refused. Any
 other shows the remaining percent and time of the five-hour window (`87% 4:12`)
 and of the week (`69% 141h`), and the remaining percent of the Fable window
-(`Fable 94%`), for those buckets that have not expired, each percent bold when
-use runs ahead of the elapsed share of its window, or `??` when none is known.
-Times are taken from the answer's own clock. `pool unusable` replaces them when
-the gateway has no usable pool. When the fetch fails or the answer is not
-exactly one object of the expected shape, including any account name outside
-the lower-case letters, digits and hyphens that `cog` allows, the session's own
-five-hour and week segments stay, followed by `pool ??`. A gateway that does not
-serve the path forwards the request upstream, so the status line shows `pool ??`
-until `./install.sh` of `cog` has run again. `cog` relies on that path, on the
-shape of the answer and on the proxy URL's shape.
+(`Fable 94%`), for those buckets that have not expired, or `??` when none is
+known. Times are taken from the answer's own clock. Since the gateway keeps a VM
+on one account until it nears a limit, the pace is the pool's: the current
+account's percent for a window is bold when the accounts' combined use of that
+window runs ahead of what they sustain together over the elapsed time of their
+windows, each weighted by its use. Every account counts as one equal share,
+except that one held for a refused token counts as none, and one with no
+reading counts as unused, as it may not be when the gateway has just restarted
+or the account is also used elsewhere. Fable counts every account, even one
+without access to it. A reading that the gateway gave no reset ends an hour
+after it was taken, so that account's use looks older than it is.
+`pool unusable` replaces the segments when the gateway has no usable pool. When
+the fetch fails or the answer is not exactly one object of the expected shape,
+including any account name outside the lower-case letters, digits and hyphens
+that `cog` allows, the session's own five-hour and week segments stay, followed
+by `pool ??`. A gateway that does not serve the path forwards the request
+upstream, so the status line shows `pool ??` until `./install.sh` of `cog` has
+run again. `cog` relies on that path, on the shape of the answer and on the
+proxy URL's shape.
 
 # Testing on Linux
 
