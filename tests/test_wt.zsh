@@ -25,6 +25,8 @@ trap 'rm -rf "$TMPBASE"' EXIT
 # Keep repository creation independent of the invoking user's Git settings.
 export GIT_CONFIG_GLOBAL=/dev/null
 export GIT_CONFIG_NOSYSTEM=1
+# A cog VM's own marker would put every new branch in its namespace.
+DOTFILES_GITHUB_GATEWAY_MARKER="$TMPBASE/no-gateway"
 
 pass=0
 fail=0
@@ -590,7 +592,7 @@ assert_eq "gateway worktree creation succeeds" 0 "$LAST_RC"
 assert_eq "gateway worktree branch is in the VM namespace" \
     "cog/01234567-89ab-4cde-8fab-0123456789ab/worktree-yo-yo-aardvark" \
     "$(command git branch --show-current)"
-unset DOTFILES_GITHUB_GATEWAY_MARKER
+DOTFILES_GITHUB_GATEWAY_MARKER="$TMPBASE/no-gateway"
 
 print
 print -r -- "Results: $pass passed, $fail failed"
