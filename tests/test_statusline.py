@@ -690,11 +690,12 @@ def test_pooled_session_shows_each_account(statusline: Statusline) -> None:
         )
     )
     line = statusline.line({"model": {"display_name": "Fable 5.2"}, **OWN_SEGMENTS})
-    # 31% of the week is used 27 hours in, which is ahead of one account's
-    # pace but not of two accounts'; the held account's capacity returns.
+    # The account that is out has no reading, so it is no capacity. 31% of the
+    # week is used 27 hours in, which is ahead of pace; the 6% of the Fable
+    # window is behind it.
     assert line == (
         f" {LEFT} · Fable 5.2 · shields out 62h"
-        f" · {BOLD}shields2{NOBOLD} 69% 141h Fable 94%"
+        f" · {BOLD}shields2{NOBOLD} {BOLD}69%{NOBOLD} 141h Fable 94%"
     )
     assert OWN_TEXT not in line
     assert statusline.urls() == []
@@ -980,9 +981,9 @@ def test_a_reading_with_no_reset_does_not_hide_a_fast_account(
     assert current_7d(line) == AHEAD
 
 
-@pytest.mark.parametrize(("hold", "ahead"), [("refused", True), ("limit", False)])
-def test_an_account_whose_token_is_refused_is_no_capacity(
-    statusline: Statusline, hold: str, *, ahead: bool
+@pytest.mark.parametrize("hold", ["refused", "limit"])
+def test_a_held_account_with_no_reading_is_no_capacity(
+    statusline: Statusline, hold: str
 ) -> None:
     line = pooled(
         statusline,
@@ -990,7 +991,23 @@ def test_an_account_whose_token_is_refused_is_no_capacity(
         account("b", held=5 * 60, hold=hold),
         current="a",
     )
-    assert current_7d(line) == (AHEAD if ahead else "40%")
+    assert current_7d(line) == AHEAD
+
+
+def test_an_account_at_its_limit_counts_only_where_it_has_a_reading(
+    statusline: Statusline,
+) -> None:
+    # Counted with its week, a keeps the pool on pace there; without a
+    # five-hour reading, it leaves b alone and ahead.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.3, WEEK / 2), held=WEEK / 2),
+        account("b", bucket("5h", 0.6, FIVE_HOURS / 2), bucket("7d", 0.6, WEEK / 2)),
+        current="b",
+    )
+    assert (
+        line == f" {LEFT} · a out 84h · {BOLD}b{NOBOLD} {BOLD}40%{NOBOLD} 2:30 40% 84h"
+    )
 
 
 def test_a_refused_hold_that_has_ended_is_capacity_again(

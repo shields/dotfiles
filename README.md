@@ -497,11 +497,12 @@ on one account until it nears a limit, the pace is the pool's: the current
 account's percent for a window is bold when the accounts' combined use of that
 window runs ahead of what they sustain together over the elapsed time of their
 windows, each weighted by its use. Every account counts as one equal share,
-except that one held for a refused token counts as none, and one with no
-reading counts as unused, as it may not be when the gateway has just restarted
-or the account is also used elsewhere. Fable counts every account, even one
-without access to it. A reading that the gateway gave no reset ends an hour
-after it was taken, so that account's use looks older than it is.
+except that one held for a refused token counts as none, as does one held at
+its limit in a window it has no reading of. Any other account with no reading
+counts as unused, as it may not be when the gateway has just restarted or the
+account is also used elsewhere. Fable counts every account, even one without
+access to it. A reading that the gateway gave no reset ends an hour after it
+was taken, so that account's use looks older than it is.
 `pool unusable` replaces the segments when the gateway has no usable pool. When
 the fetch fails or the answer is not exactly one object of the expected shape,
 including any account name outside the lower-case letters, digits and hyphens

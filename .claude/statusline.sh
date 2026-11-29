@@ -244,7 +244,9 @@ def valid:
 # accounts, that is Σu/E > 100·N/W for E = Σ(u·e)/Σu, with the division
 # cleared. Weighting keeps an old window with little use from crediting
 # capacity that its reset will forget. An account held for a refused token may
-# never serve again, so it is no capacity.
+# never serve again, so it is no capacity. Nor, in a window it has no reading
+# of, is one held at its limit: a reading the gateway gave no reset lapses
+# after an hour, while the hold can last days.
 # shellcheck disable=SC2016 # jq variables, not shell
 pool_render='
 def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;
@@ -261,15 +263,18 @@ select(valid)
       def used: (. * 100) | round | clamp(0; 100);
       (.accounts | map(select(.heldUntil != null and .heldUntil > $now
           and .hold == "refused" | not))) as $serving
-      | ($serving | length) as $n
       | def ahead($b; $win):
           [$serving[]
-           | [.buckets[] | select(.bucket == $b and .expires > $now)] | .[0]
-           | select(. != null)
-           | (.utilization | used) as $u
-           | {u: $u, ue: ($u * ($win - left(.expires; $win)))}] as $live
-          | ($live | map(.u) | add // 0) as $su
-          | $su * $su * $win > 100 * $n * ($live | map(.ue) | add // 0);
+           | ([.buckets[] | select(.bucket == $b and .expires > $now)]
+              | .[0]) as $r
+           | if $r != null then
+                 ($r.utilization | used) as $u
+                 | {u: $u, ue: ($u * ($win - left($r.expires; $win)))}
+             elif .heldUntil != null and .heldUntil > $now then empty
+             else {u: 0, ue: 0} end] as $counted
+          | ($counted | length) as $n
+          | ($counted | map(.u) | add // 0) as $su
+          | $su * $su * $win > 100 * $n * ($counted | map(.ue) | add // 0);
         {"5h": ahead("5h"; 18000), "7d": ahead("7d"; 604800),
          "7d_oi": ahead("7d_oi"; 604800)} as $ahead
       | def remaining($util; $b; $cur):
