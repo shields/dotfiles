@@ -136,11 +136,14 @@ USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 POOL_NOW = 1_000_000_000_000
 
 
-def bucket(name: str, used: float, left: float) -> dict[str, object]:
+def bucket(
+    name: str, used: float, left: float, *, estimated: bool = False
+) -> dict[str, object]:
     return {
         "bucket": name,
         "utilization": used,
         "expires": POOL_NOW + round(left * 1000),
+        "estimated": estimated,
     }
 
 
@@ -149,12 +152,14 @@ def account(
     *buckets: dict[str, object],
     held: float | None = None,
     hold: str = "limit",
+    hold_estimated: bool | None = None,
 ) -> dict[str, object]:
     return {
         "name": name,
         "held": held is not None,
         "heldUntil": None if held is None else POOL_NOW + round(held * 1000),
         "hold": None if held is None else hold,
+        "holdEstimated": (None if held is None else bool(hold_estimated)),
         "buckets": list(buckets),
     }
 
@@ -690,9 +695,10 @@ def test_pooled_session_shows_each_account(statusline: Statusline) -> None:
         )
     )
     line = statusline.line({"model": {"display_name": "Fable 5.2"}, **OWN_SEGMENTS})
-    # The account that is out has no reading, so it is no capacity. 31% of the
-    # week is used 27 hours in, which is ahead of pace; the 6% of the Fable
-    # window is behind it.
+    # The account that is out has no reading, so it is no capacity until it
+    # returns at 62h. By then the pool's rate has used 71.2% of a week, and the
+    # 69% left in shields2's (31% used 27 hours in) falls short of it; the 6% of
+    # the Fable window does not.
     assert line == (
         f" {LEFT} · Fable 5.2 · shields out 62h"
         f" · {BOLD}shields2{NOBOLD} {BOLD}69%{NOBOLD} 141h Fable 94%"
@@ -974,21 +980,21 @@ def test_a_reading_with_no_reset_does_not_hide_a_fast_account(
     # like a window nearly over.
     line = pooled(
         statusline,
-        account("a", bucket("7d", 0.02, HOUR)),
+        account("a", bucket("7d", 0.02, HOUR, estimated=True)),
         account("b", bucket("7d", 0.6, WEEK - 24 * HOUR)),
         current="b",
     )
     assert current_7d(line) == AHEAD
 
 
-@pytest.mark.parametrize("hold", ["refused", "limit"])
-def test_a_held_account_with_no_reading_is_no_capacity(
-    statusline: Statusline, hold: str
+@pytest.mark.parametrize(("hold", "held"), [("refused", 5 * 60), ("limit", WEEK)])
+def test_a_held_account_with_no_reading_is_no_capacity_until_the_hold_ends(
+    statusline: Statusline, hold: str, held: float
 ) -> None:
     line = pooled(
         statusline,
         account("a", bucket("7d", 0.6, WEEK / 2)),
-        account("b", held=5 * 60, hold=hold),
+        account("b", held=held, hold=hold),
         current="a",
     )
     assert current_7d(line) == AHEAD
@@ -997,17 +1003,31 @@ def test_a_held_account_with_no_reading_is_no_capacity(
 def test_an_account_at_its_limit_counts_only_where_it_has_a_reading(
     statusline: Statusline,
 ) -> None:
-    # Counted with its week, a keeps the pool on pace there; without a
-    # five-hour reading, it leaves b alone and ahead.
+    # Back in 6 hours with its week, a keeps the pool on pace there; without a
+    # five-hour reading, it is out for all of b's five hours and leaves b ahead.
     line = pooled(
         statusline,
-        account("a", bucket("7d", 0.3, WEEK / 2), held=WEEK / 2),
+        account("a", bucket("7d", 0.3, WEEK / 2), held=6 * HOUR),
         account("b", bucket("5h", 0.6, FIVE_HOURS / 2), bucket("7d", 0.6, WEEK / 2)),
         current="b",
     )
     assert (
-        line == f" {LEFT} · a out 84h · {BOLD}b{NOBOLD} {BOLD}40%{NOBOLD} 2:30 40% 84h"
+        line == f" {LEFT} · a out 6h · {BOLD}b{NOBOLD} {BOLD}40%{NOBOLD} 2:30 40% 84h"
     )
+
+
+def test_a_held_accounts_remainder_waits_for_its_hold_to_end(
+    statusline: Statusline,
+) -> None:
+    # The pool uses 1.18% an hour, so b's 40% lasts 34 hours, but a's 90% is
+    # out of reach for 60.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.1, 160 * HOUR), held=60 * HOUR),
+        account("b", bucket("7d", 0.6, 100 * HOUR)),
+        current="b",
+    )
+    assert line == f" {LEFT} · a out 60h · {BOLD}b{NOBOLD} {AHEAD} 100h"
 
 
 def test_a_refused_hold_that_has_ended_is_capacity_again(
@@ -1170,6 +1190,118 @@ def test_each_window_is_judged_for_the_pool_on_its_own(
     )
 
 
+def test_an_account_about_to_reset_gives_the_pool_a_fresh_week(
+    statusline: Statusline,
+) -> None:
+    # 165% of use at 1.34 %/h outruns two accounts' steady 1.19 %/h, but s
+    # gets a new week in 11h, so 135% is on offer by 98h against 131.75%.
+    line = pooled(
+        statusline,
+        account("s", bucket("7d", 1, 11 * HOUR), held=11 * HOUR),
+        account("s2", bucket("7d", 0.65, 98 * HOUR)),
+        current="s2",
+    )
+    assert line == f" {LEFT} · s out 11h · {BOLD}s2{NOBOLD} 35% 98h"
+
+
+@pytest.mark.parametrize(
+    ("held", "reading", "ahead"),
+    [
+        (11 * HOUR, True, False),
+        (120 * HOUR, True, True),
+        (11 * HOUR, False, False),
+    ],
+)
+def test_a_limit_hold_counts_until_it_ends(
+    statusline: Statusline, held: float, *, reading: bool, ahead: bool
+) -> None:
+    buckets = [bucket("7d", 1, 11 * HOUR)] if reading else []
+    line = pooled(
+        statusline,
+        account("s", *buckets, held=held),
+        account("s2", bucket("7d", 0.65, 98 * HOUR)),
+        current="s2",
+    )
+    assert current_7d(line) == (f"{BOLD}35%{NOBOLD}" if ahead else "35%")
+
+
+@pytest.mark.parametrize(("estimated", "ahead"), [(False, False), (True, True)])
+def test_a_stand_in_hold_is_no_capacity_for_the_whole_window(
+    statusline: Statusline, *, estimated: bool, ahead: bool
+) -> None:
+    # A hold of 5 minutes is capacity at its end, unless the gateway made up
+    # that end.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.6, WEEK / 2)),
+        account("b", held=5 * 60, hold_estimated=estimated),
+        current="a",
+    )
+    assert current_7d(line) == (AHEAD if ahead else "40%")
+
+
+@pytest.mark.parametrize(("estimated", "ahead"), [(False, False), (True, True)])
+def test_a_stand_in_hold_outlasts_the_accounts_reading(
+    statusline: Statusline, *, estimated: bool, ahead: bool
+) -> None:
+    # b's reading resets in an hour, after its hold's end in 5 minutes. That
+    # end makes b capacity unless the gateway made it up, which leaves b none
+    # for the whole window despite the reading.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.6, WEEK / 2)),
+        account("b", bucket("7d", 0, HOUR), held=5 * 60, hold_estimated=estimated),
+        current="a",
+    )
+    assert current_7d(line) == (AHEAD if ahead else "40%")
+
+
+@pytest.mark.parametrize(("estimated", "ahead"), [(False, False), (True, True)])
+def test_an_estimated_reading_gets_no_fresh_window(
+    statusline: Statusline, *, estimated: bool, ahead: bool
+) -> None:
+    # a's remainder is lost in an hour, and its fresh week, counted for an
+    # exact reset, covers b's use only just: 141.2% against 140.9%.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.03, HOUR, estimated=estimated)),
+        account("b", bucket("7d", 0.6, 120 * HOUR)),
+        current="b",
+    )
+    assert current_7d(line) == (AHEAD if ahead else "40%")
+
+
+def test_idle_capacity_that_resets_is_credited_only_as_far_as_it_is_used(
+    statusline: Statusline,
+) -> None:
+    # The pool's rate consumes only part of a's 97% before its reset in 12h.
+    # Crediting all of it would leave b's use covered; capped, 186.4 outruns
+    # 175.5.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.03, 12 * HOUR)),
+        account("b", bucket("7d", 0.4, 144 * HOUR)),
+        current="b",
+    )
+    assert current_7d(line) == f"{BOLD}60%{NOBOLD}"
+
+
+@pytest.mark.parametrize(("used", "ahead"), [(0.5, False), (0.6, True)])
+def test_accounts_that_reset_together_count_one_fresh_window_each(
+    statusline: Statusline, used: float, *, ahead: bool
+) -> None:
+    # Two windows halfway through sustain 100% between them: 60% each outruns
+    # them, 50% each does not.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", used, WEEK / 2)),
+        account("b", bucket("7d", used, WEEK / 2)),
+        current="a",
+    )
+    pct = f"{100 - round(used * 100)}%"
+    assert current_7d(line) == (f"{BOLD}{pct}{NOBOLD}" if ahead else pct)
+
+
 def test_unusable_pool(statusline: Statusline) -> None:
     statusline.mac_pooled()
     statusline.seed_pool(
@@ -1200,12 +1332,51 @@ def test_unusable_pool(statusline: Statusline) -> None:
         pool_answer(),
         pool_answer(account("a"), now=-1),
         pool_answer(account("a"), now=1e300),
-        pool_answer(account("a", {"bucket": "5h", "utilization": 0, "expires": 1e300})),
+        pool_answer(
+            account(
+                "a",
+                {
+                    "bucket": "5h",
+                    "utilization": 0,
+                    "expires": 1e300,
+                    "estimated": False,
+                },
+            )
+        ),
         pool_answer({**account("a"), "buckets": {}}),
-        pool_answer(account("a", {"bucket": 5, "utilization": 0, "expires": 1})),
-        pool_answer(account("a", {"bucket": "5h", "utilization": "0", "expires": 1})),
-        pool_answer(account("a", {"bucket": "5h", "utilization": 0, "expires": "1"})),
+        pool_answer(
+            account(
+                "a", {"bucket": 5, "utilization": 0, "expires": 1, "estimated": False}
+            )
+        ),
+        pool_answer(
+            account(
+                "a",
+                {"bucket": "5h", "utilization": "0", "expires": 1, "estimated": False},
+            )
+        ),
+        pool_answer(
+            account(
+                "a",
+                {"bucket": "5h", "utilization": 0, "expires": "1", "estimated": False},
+            )
+        ),
         pool_answer(account("a"), {**account("b"), "name": 7}),
+        pool_answer(account("a", {**bucket("7d", 0, HOUR), "estimated": None})),
+        pool_answer(account("a", {**bucket("7d", 0, HOUR), "estimated": "no"})),
+        pool_answer(account("a", {**bucket("7d", 0, HOUR), "estimated": 0})),
+        pool_answer(
+            account(
+                "a",
+                {k: v for k, v in bucket("7d", 0, HOUR).items() if k != "estimated"},
+            )
+        ),
+        pool_answer({**account("a", held=HOUR), "holdEstimated": "yes"}),
+        pool_answer({**account("a", held=HOUR), "holdEstimated": 1}),
+        pool_answer({**account("a"), "holdEstimated": "no"}),
+        pool_answer({**account("a", held=HOUR), "holdEstimated": None}),
+        pool_answer({**account("a"), "holdEstimated": False}),
+        pool_answer({k: v for k, v in account("a").items() if k != "holdEstimated"}),
     ],
 )
 def test_a_cached_answer_that_is_not_the_object_is_a_failure(
@@ -1224,13 +1395,29 @@ def test_a_cached_answer_that_is_not_the_object_is_a_failure(
         (pool_answer(account("a"), now=4e12 + 1), "pool ??"),
         (
             pool_answer(
-                account("a", {"bucket": "7d", "utilization": 0, "expires": 4e12})
+                account(
+                    "a",
+                    {
+                        "bucket": "7d",
+                        "utilization": 0,
+                        "expires": 4e12,
+                        "estimated": False,
+                    },
+                )
             ),
             "a 100% 168h",
         ),
         (
             pool_answer(
-                account("a", {"bucket": "7d", "utilization": 0, "expires": 4e12 + 1})
+                account(
+                    "a",
+                    {
+                        "bucket": "7d",
+                        "utilization": 0,
+                        "expires": 4e12 + 1,
+                        "estimated": False,
+                    },
+                )
             ),
             "pool ??",
         ),
