@@ -21,7 +21,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 import pytest
 
@@ -866,6 +866,75 @@ def run_hook(payload: dict[str, object]) -> subprocess.CompletedProcess[str]:
         check=True,
         timeout=10,
     )
+
+
+def verdict(command: str) -> str | None:
+    result = run_hook({"tool_name": "Bash", "tool_input": {"command": command}})
+    if not result.stdout:
+        return None
+    response = cast("dict[str, dict[str, str]]", json.loads(result.stdout))
+    decision = response["hookSpecificOutput"]
+    assert "failed" not in decision["permissionDecisionReason"]
+    return decision["permissionDecision"]
+
+
+class Guard(Protocol):
+    GATEWAY_MARKER: Path
+
+    def shell_reason(self, script: str, *, exact: bool = True) -> str | None: ...
+
+
+def load_guard() -> Guard:
+    spec = importlib.util.spec_from_file_location("git_guard", HOOK)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return cast("Guard", cast("object", module))
+
+
+@pytest.mark.parametrize("override", [None, "", "same"], ids=["unset", "empty", "same"])
+def test_push_is_allowed_only_where_the_gateway_marker_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, override: str | None
+) -> None:
+    guard = load_guard()
+    guard.GATEWAY_MARKER = tmp_path / "cog-gateway"
+    if override is None:
+        monkeypatch.delenv("DOTFILES_GITHUB_GATEWAY_MARKER")
+    else:
+        monkeypatch.setenv(
+            "DOTFILES_GITHUB_GATEWAY_MARKER",
+            str(guard.GATEWAY_MARKER) if override == "same" else override,
+        )
+    assert guard.shell_reason("git push") is not None
+    _ = guard.GATEWAY_MARKER.write_text("cloudflare\n")
+    assert guard.shell_reason("git push") is None
+    assert guard.shell_reason("git commit --no-verify -m message") is not None
+
+
+def test_naming_another_marker_never_allows_a_push(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guard = load_guard()
+    guard.GATEWAY_MARKER = tmp_path / "cog-gateway"
+    _ = guard.GATEWAY_MARKER.write_text("cloudflare\n")
+    elsewhere = tmp_path / "elsewhere"
+    _ = elsewhere.write_text("cloudflare\n")
+    monkeypatch.setenv("DOTFILES_GITHUB_GATEWAY_MARKER", str(elsewhere))
+    assert guard.shell_reason("git push") is not None
+    assert verdict("git push") == "deny"
+
+
+@pytest.mark.parametrize("value", [None, ""], ids=["unset", "empty"])
+def test_push_follows_the_default_gateway_marker(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    if value is None:
+        monkeypatch.delenv("DOTFILES_GITHUB_GATEWAY_MARKER")
+    else:
+        monkeypatch.setenv("DOTFILES_GITHUB_GATEWAY_MARKER", value)
+    expected = None if Path("/etc/cog-gateway").is_file() else "deny"
+    assert verdict("git push") == expected
 
 
 def test_hook_rejects_invalid_input() -> None:

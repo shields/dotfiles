@@ -90,3 +90,14 @@ def _fixed_umask() -> Iterator[None]:
     previous = os.umask(0o022)
     yield
     _ = os.umask(previous)
+
+
+@pytest.fixture(autouse=True)
+def _no_gateway_marker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    # A cog VM has a real /etc/cog-gateway, which makes git_guard.py allow pushes.
+    monkeypatch.setenv(
+        "DOTFILES_GITHUB_GATEWAY_MARKER",
+        str(tmp_path_factory.getbasetemp() / "no-gateway"),
+    )
