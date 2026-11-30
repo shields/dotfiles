@@ -146,7 +146,7 @@ Throwaway VMs belong to `cog`, in shields/cog; the README states the contract.
   `tools/configure_codex.py` from a checkout, and this repository reads the
   markers `/etc/cog-throwaway` and `/etc/cog-gateway`. Changing any of them
   changes the contract in the README, and `cog` needs the same change. `wt`
-  reads the gateway marker from `DOTFILES_GITHUB_GATEWAY_MARKER` when it is
+  reads the gateway marker from `DOTFILES_GATEWAY_MARKER` when it is
   set. `git_guard.py` takes that variable only to hide the marker, so nothing
   that sets the hook's environment can lift its push check; the tests point it
   at a missing file and test the hook's allow path in-process.

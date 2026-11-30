@@ -537,7 +537,7 @@ GATEWAY_MARKER = Path("/etc/cog-gateway")
 def behind_gateway() -> bool:
     # The variable can only hide the marker: whatever starts the hook sets its
     # environment, so naming another file must never lift the push check.
-    override = os.environ.get("DOTFILES_GITHUB_GATEWAY_MARKER")
+    override = os.environ.get("DOTFILES_GATEWAY_MARKER")
     if override and Path(override) != GATEWAY_MARKER:
         return False
     return GATEWAY_MARKER.is_file()

@@ -86,7 +86,7 @@ base="${base:A}"
 trap 'rm -rf "$base"' EXIT
 # A cog VM's own marker would put every new branch in its namespace, which the
 # reset between runs does not remove.
-export DOTFILES_GITHUB_GATEWAY_MARKER="$base/no-gateway"
+export DOTFILES_GATEWAY_MARKER="$base/no-gateway"
 
 typeset repo="$base/repo"
 command git init -q -b main -- "$repo"

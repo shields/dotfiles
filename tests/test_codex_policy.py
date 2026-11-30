@@ -900,10 +900,10 @@ def test_push_is_allowed_only_where_the_gateway_marker_exists(
     guard = load_guard()
     guard.GATEWAY_MARKER = tmp_path / "cog-gateway"
     if override is None:
-        monkeypatch.delenv("DOTFILES_GITHUB_GATEWAY_MARKER")
+        monkeypatch.delenv("DOTFILES_GATEWAY_MARKER")
     else:
         monkeypatch.setenv(
-            "DOTFILES_GITHUB_GATEWAY_MARKER",
+            "DOTFILES_GATEWAY_MARKER",
             str(guard.GATEWAY_MARKER) if override == "same" else override,
         )
     assert guard.shell_reason("git push") is not None
@@ -920,7 +920,7 @@ def test_naming_another_marker_never_allows_a_push(
     _ = guard.GATEWAY_MARKER.write_text("cloudflare\n")
     elsewhere = tmp_path / "elsewhere"
     _ = elsewhere.write_text("cloudflare\n")
-    monkeypatch.setenv("DOTFILES_GITHUB_GATEWAY_MARKER", str(elsewhere))
+    monkeypatch.setenv("DOTFILES_GATEWAY_MARKER", str(elsewhere))
     assert guard.shell_reason("git push") is not None
     assert verdict("git push") == "deny"
 
@@ -930,9 +930,9 @@ def test_push_follows_the_default_gateway_marker(
     monkeypatch: pytest.MonkeyPatch, value: str | None
 ) -> None:
     if value is None:
-        monkeypatch.delenv("DOTFILES_GITHUB_GATEWAY_MARKER")
+        monkeypatch.delenv("DOTFILES_GATEWAY_MARKER")
     else:
-        monkeypatch.setenv("DOTFILES_GITHUB_GATEWAY_MARKER", value)
+        monkeypatch.setenv("DOTFILES_GATEWAY_MARKER", value)
     expected = None if Path("/etc/cog-gateway").is_file() else "deny"
     assert verdict("git push") == expected
 

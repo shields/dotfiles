@@ -117,7 +117,7 @@ Where `/etc/cog-gateway` exists, the machine is a guest of `cog`'s GitHub
 gateway: the hook lets `git push` through, provisioning removes
 `~/.codex/rules/no-push.rules`, and the gateway decides which branches a push
 may update. A test hides the marker from the hook by setting
-`DOTFILES_GITHUB_GATEWAY_MARKER` to another path; no value lets a push through
+`DOTFILES_GATEWAY_MARKER` to another path; no value lets a push through
 where the marker is missing.
 
 Provisioning runs `tools/configure_codex.py` to set `approvals_reviewer = "auto_review"` and

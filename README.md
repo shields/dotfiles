@@ -407,7 +407,7 @@ exists, `provision.sh` leaves the credential helper for `https://github.com` in
 `~/.config/git/config` alone, because `cog` puts the gateway's helper there
 (replacing the `gh` helper that an earlier run wrote).
 
-`DOTFILES_GITHUB_GATEWAY_MARKER` points `wt` at another path than
+`DOTFILES_GATEWAY_MARKER` points `wt` at another path than
 `/etc/cog-gateway`, so a test can run on a cog VM. `git_guard.py` takes it only
 as a way to hide the marker: when it names any other path, the hook denies
 `git push` as on a machine with no gateway, so nothing that sets the hook's

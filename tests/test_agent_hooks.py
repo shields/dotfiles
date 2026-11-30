@@ -205,9 +205,7 @@ exec "$REAL_PYTHON" "$@"
                 "PATH": self.path,
                 "FAKE_LOG": str(self.log),
                 "REAL_PYTHON": sys.executable,
-                "DOTFILES_GITHUB_GATEWAY_MARKER": os.environ[
-                    "DOTFILES_GITHUB_GATEWAY_MARKER"
-                ],
+                "DOTFILES_GATEWAY_MARKER": os.environ["DOTFILES_GATEWAY_MARKER"],
             },
         )
 

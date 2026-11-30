@@ -98,6 +98,6 @@ def _no_gateway_marker(
 ) -> None:
     # A cog VM has a real /etc/cog-gateway, which makes git_guard.py allow pushes.
     monkeypatch.setenv(
-        "DOTFILES_GITHUB_GATEWAY_MARKER",
+        "DOTFILES_GATEWAY_MARKER",
         str(tmp_path_factory.getbasetemp() / "no-gateway"),
     )
