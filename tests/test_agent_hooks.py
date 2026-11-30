@@ -18,6 +18,7 @@
 # expected paths.
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -204,6 +205,9 @@ exec "$REAL_PYTHON" "$@"
                 "PATH": self.path,
                 "FAKE_LOG": str(self.log),
                 "REAL_PYTHON": sys.executable,
+                "DOTFILES_GITHUB_GATEWAY_MARKER": os.environ[
+                    "DOTFILES_GITHUB_GATEWAY_MARKER"
+                ],
             },
         )
 

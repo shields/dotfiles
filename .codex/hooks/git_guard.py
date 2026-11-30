@@ -15,6 +15,7 @@
 # ruff: noqa: INP001 - standalone hook, not an importable package
 
 import json
+import os
 import re
 import signal
 import sys
@@ -530,6 +531,18 @@ def commands(script: str) -> Iterator[list[Word]]:
             yield from with_joins(without_redirections(command))
 
 
+GATEWAY_MARKER = Path("/etc/cog-gateway")
+
+
+def behind_gateway() -> bool:
+    # The variable can only hide the marker: whatever starts the hook sets its
+    # environment, so naming another file must never lift the push check.
+    override = os.environ.get("DOTFILES_GITHUB_GATEWAY_MARKER")
+    if override and Path(override) != GATEWAY_MARKER:
+        return False
+    return GATEWAY_MARKER.is_file()
+
+
 def commit_reason(args: list[Word], *, strict: bool) -> str | None:
     index = 0
     readable = True
@@ -614,7 +627,7 @@ def git_reason(args: list[Word]) -> str | None:
     if index >= len(args):
         return None
     subcommand = args[index]
-    if subcommand == "push" and not Path("/etc/cog-gateway").is_file():
+    if subcommand == "push" and not behind_gateway():
         return NO_PUSH
     # An alias override can make any word run a commit, and a subcommand that the
     # text does not settle may be one.

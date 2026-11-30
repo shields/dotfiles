@@ -144,8 +144,12 @@ Throwaway VMs belong to `cog`, in shields/cog; the README states the contract.
 - `cog` reads `./provision.sh`, `.claude/settings.json` (the `git push` deny
   rules, the `git_guard.py` hook and the status line) and
   `tools/configure_codex.py` from a checkout, and this repository reads the
-  markers `/etc/cog-throwaway` and `/etc/cog-gateway`. Changing any of
-  them changes the contract in the README, and `cog` needs the same change.
+  markers `/etc/cog-throwaway` and `/etc/cog-gateway`. Changing any of them
+  changes the contract in the README, and `cog` needs the same change. `wt`
+  reads the gateway marker from `DOTFILES_GITHUB_GATEWAY_MARKER` when it is
+  set. `git_guard.py` takes that variable only to hide the marker, so nothing
+  that sets the hook's environment can lift its push check; the tests point it
+  at a missing file and test the hook's allow path in-process.
   `.zshrc`'s `_claude_start`, which `c` and `cg` share, tests the throwaway
   marker, which `DOTFILES_THROWAWAY_MARKER` can point elsewhere in a test, and
   must stay a builtin-only test.
