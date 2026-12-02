@@ -307,7 +307,8 @@ Provisioning upgrades formulae through Bundle, which also manages services
 declared with `restart_service: :changed` in a Brewfile. Cask upgrades run
 separately and exclude Chrome. The macOS Brewfile installs
 `shields/tap/mute-on-lock` with `restart_service: :changed` to start its login
-service and restart it on upgrades.
+service and restart it on upgrades. The dev Brewfile installs ghist and freshl
+from the same tap, which builds them from source with Homebrew's Rust.
 
 # Persistent Linux box
 

@@ -238,13 +238,9 @@ if modules_has "$modules_selection" cloud; then
 else
     completion_remove cf
 fi
-# cargo's bin directory need not be on this script's PATH.
-if modules_has "$modules_selection" dev; then
-    cargo_bin=$(cargo_bin_dir)
-    completion_install ghist "$cargo_bin/ghist" --completions zsh
-else
-    completion_remove ghist
-fi
+# Homebrew's ghist installs its zsh completion in site-functions, which a copy
+# in the completion cache would shadow.
+completion_remove ghist
 
 if ! chezmoi --source "$dotfiles_root" --less-interactive --error-on-conflict apply; then
     echo "provision.sh: chezmoi apply failed; run 'make diff' and resolve any conflicts as described in README.md" >&2

@@ -113,15 +113,17 @@ publisher sets (npm and crates.io stamp the time themselves). Go modules under
 `msrl.dev`, which are this repository owner's own and mostly untagged, install
 at `@latest` without waiting. As brew bundle
 does, they leave alone a go binary built from a checkout and a crate installed
-from a path, and replace a crate installed from git.
+from a path, and replace a crate installed from git. ghist and freshl, also the
+owner's own, come from `shields/tap`, whose formulae brew bundle builds without
+that wait.
 When `--remove-modules` drops a module, `dropped_packages_remove` runs before
 the new selection is saved, so a failure leaves the same command to retry it.
 `brew bundle cleanup` skips an npm, cargo or go type that no selected module
 lists, so for each such type it calls `npm_remove_global`, `cargo_remove_global`
 or `go_remove_global` on the dropped modules' packages.
-`completion_install` writes the zsh completions of cf and ghist into
+`completion_install` writes the zsh completion of cf into
 `$ZSH_CACHE_DIR/completions` (the directory `.zshrc` puts on `fpath`), so no
-tool runs at shell startup to generate them.
+tool runs at shell startup to generate it.
 Each returns nonzero on any failure; call them where `set -e` applies, not as
 an `if` or `||` condition, so a failure stops provisioning.
 

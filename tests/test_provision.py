@@ -837,18 +837,20 @@ def test_go_packages_are_reinstalled_past_the_cooldown_after_bundle() -> None:
     assert find(r"^brew autoremove") < listing < find(r"^if ! chezmoi ")
 
 
-def test_the_ghist_completion_follows_the_dev_module_from_cargos_directory() -> None:
-    guard = find(
-        r'^if modules_has "\$modules_selection" dev; then', find(r"^brew autoremove")
-    )
-    assert block(guard) == [
-        "cargo_bin=$(cargo_bin_dir)",
-        'completion_install ghist "$cargo_bin/ghist" --completions zsh',
-        "else",
-        "completion_remove ghist",
-    ]
-    assert guard < find(r"^if ! chezmoi ")
-    assert 'cargo "ghist"' in (REPO / "brew" / "dev.Brewfile").read_text()
+def test_the_ghist_completion_comes_from_homebrew_not_the_cache() -> None:
+    removal = find(r"^completion_remove ghist$")
+    assert not openers(removal)
+    assert find(r"^brew autoremove") < removal < find(r"^if ! chezmoi ")
+    assert "completion_install ghist" not in TEXT
+    dev = (REPO / "brew" / "dev.Brewfile").read_text()
+    assert 'brew "shields/tap/ghist", trusted: true' in dev
+
+
+def test_ghist_and_freshl_come_from_the_tap_not_cargo() -> None:
+    dev = (REPO / "brew" / "dev.Brewfile").read_text()
+    for tool in ("freshl", "ghist"):
+        assert f'brew "shields/tap/{tool}", trusted: true' in dev
+        assert f'cargo "{tool}"' not in dev
 
 
 def test_cargo_entries_name_only_a_crates_io_crate() -> None:

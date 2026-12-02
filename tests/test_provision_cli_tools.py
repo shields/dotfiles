@@ -426,25 +426,6 @@ def test_cargo_keeps_its_own_settings_without_brew_bundles(ghist: Cargo) -> None
     assert ghist.environments == ["/ambient/cargo|unset|/ambient/rustup"] * 2
 
 
-@pytest.mark.parametrize(
-    ("env", "expected"),
-    [
-        ({}, "/h/.cargo/bin"),
-        ({"CARGO_HOME": "/c"}, "/c/bin"),
-        ({"CARGO_HOME": "/c", "HOMEBREW_CARGO_HOME": "/hc"}, "/hc/bin"),
-        ({"CARGO_HOME": "/c", "CARGO_INSTALL_ROOT": "/r"}, "/r/bin"),
-        ({"CARGO_INSTALL_ROOT": "/r", "HOMEBREW_CARGO_INSTALL_ROOT": "/hr"}, "/hr/bin"),
-        ({"HOMEBREW_CARGO_HOME": "/hc", "CARGO_INSTALL_ROOT": "/r"}, "/r/bin"),
-    ],
-)
-def test_the_cargo_bin_directory_follows_cargos_install_root(
-    env: dict[str, str], expected: str
-) -> None:
-    result = bash({"PATH": "/usr/bin:/bin", "HOME": "/h", **env}, "cargo_bin_dir")
-    assert result.returncode == 0, result.stderr
-    assert result.stdout == f"{expected}\n"
-
-
 def test_another_crates_binary_of_the_same_name_is_not_the_crate(
     ghist: Cargo,
 ) -> None:

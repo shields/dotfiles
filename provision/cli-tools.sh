@@ -83,15 +83,6 @@ cargo_with_brew_env() {
         cargo "$@"
 }
 
-# usage: cargo_bin_dir
-# Where cargo_with_brew_env's cargo install puts binaries. An install.root in
-# cargo's configuration is not followed, since no stable cargo command reports it.
-cargo_bin_dir() {
-    local root=${HOMEBREW_CARGO_INSTALL_ROOT-${CARGO_INSTALL_ROOT-}}
-    local home=${HOMEBREW_CARGO_HOME-${CARGO_HOME-}}
-    printf '%s/bin\n' "${root:-${home:-$HOME/.cargo}}"
-}
-
 # usage: cargo_install_global CRATE
 # CRATE is a crates.io crate: brew bundle list prints a cargo entry's name
 # without its source:, so tests/test_provision.py keeps source: out of the

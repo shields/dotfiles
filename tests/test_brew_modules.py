@@ -343,14 +343,36 @@ def test_every_non_comment_line_is_one_dsl_entry(
         assert re.match(rf'{entry.kind} "[^"]+"(, |\s*(#.*)?$)', line), line
 
 
-def test_no_entry_appears_in_two_modules(evaluated: dict[str, Result]) -> None:
+def test_no_package_appears_in_two_modules(evaluated: dict[str, Result]) -> None:
     seen: dict[tuple[str, str], str] = {}
     for module in MODULES:
         for entry in module_entries(evaluated, module):
+            if entry.kind == "tap":
+                continue
             assert entry.key not in seen, (
                 f"{entry.key} is in {seen[entry.key]} and {module}"
             )
             seen[entry.key] = module
+
+
+def test_a_tap_in_two_modules_has_one_clone_target(
+    evaluated: dict[str, Result],
+) -> None:
+    targets: dict[str, set[object]] = {}
+    for module in MODULES:
+        for entry in module_entries(evaluated, module):
+            if entry.kind == "tap":
+                targets.setdefault(entry.name, set()).add(
+                    entry.options.get("clone_target")
+                )
+    assert {name: t for name, t in targets.items() if len(t) > 1} == {}
+
+
+def test_no_crate_is_also_a_formula(evaluated: dict[str, Result]) -> None:
+    entries = [e for module in MODULES for e in module_entries(evaluated, module)]
+    formulae = {e.full_name.rsplit("/", 1)[-1] for e in entries if e.kind == "brew"}
+    crates = {e.name for e in entries if e.kind == "cargo"}
+    assert crates & formulae == set()
 
 
 @pytest.mark.parametrize("module", MODULES)
