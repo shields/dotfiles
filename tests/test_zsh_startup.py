@@ -512,7 +512,7 @@ def test_generated_completions_are_registered_without_running_their_tools(
     completions = shell.home / "cache/oh-my-zsh/completions"
     completions.mkdir(parents=True)
     (shell.home / "bin").mkdir()
-    for name in ("cf", "ghist"):
+    for name in ("cf", "fakecli"):
         shell.write(
             f"cache/oh-my-zsh/completions/_{name}",
             f"#compdef {name}\n_{name}() {{ :; }}\n",
@@ -520,9 +520,9 @@ def test_generated_completions_are_registered_without_running_their_tools(
         executable(
             shell.home / f"bin/{name}", f'#!/bin/sh\necho {name} >> "$ZDOTDIR/calls"\n'
         )
-    result = shell.run('print -r -- "${_comps[cf]-missing} ${_comps[ghist]-missing}"')
+    result = shell.run('print -r -- "${_comps[cf]-missing} ${_comps[fakecli]-missing}"')
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "_cf _ghist"
+    assert result.stdout.strip() == "_cf _fakecli"
     assert not (shell.home / "calls").exists()
 
 
@@ -530,13 +530,13 @@ def test_swapping_generated_completions_updates_their_registrations(
     shell: Shell,
 ) -> None:
     completions = shell.home / "cache/oh-my-zsh/completions"
-    shell.write("cache/oh-my-zsh/completions/_ghist", "#compdef ghist\n")
-    query = 'print -r -- "${_comps[cf]-missing} ${_comps[ghist]-missing}"'
-    assert shell.run_command(query) == "missing _ghist"
+    shell.write("cache/oh-my-zsh/completions/_fakecli", "#compdef fakecli\n")
+    query = 'print -r -- "${_comps[cf]-missing} ${_comps[fakecli]-missing}"'
+    assert shell.run_command(query) == "missing _fakecli"
 
     # Provisioning that swaps one tool's completion for another's leaves the
     # number of completion files, which compinit compares, unchanged.
-    (completions / "_ghist").unlink()
+    (completions / "_fakecli").unlink()
     shell.write("cache/oh-my-zsh/completions/_cf", "#compdef cf\n")
     assert shell.run_command(query) == "_cf missing"
 
