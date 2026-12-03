@@ -41,9 +41,9 @@ fi
 
 parent_url="$(gh repo view "$nwo" --json parent \
     --jq 'if .parent then "https://github.com/" + .parent.owner.login + "/" + .parent.name + ".git" else empty end')" || {
-    echo "git-add-upstream: gh api call failed" >&2
-    exit 1
-}
+        echo "git-add-upstream: gh api call failed" >&2
+        exit 1
+    }
 
 if [[ -z "$parent_url" ]]; then
     exit 0
