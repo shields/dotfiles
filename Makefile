@@ -37,7 +37,8 @@ SHELL_SOURCES = \
 	bin/docker-prune \
 	bin/ghfork \
 	bin/git-add-upstream \
-	bin/pager
+	bin/pager \
+	bin/ssh-keygen-keychain
 
 build:
 	bun run tsc --noEmit

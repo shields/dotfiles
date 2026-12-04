@@ -84,6 +84,7 @@ LINUX_EXCLUDES = (
     ".gnupg/gpg-agent.conf",
     "bin/chrome-tabs-to-markdown",
     "bin/clean_downloads.py",
+    "bin/ssh-keygen-keychain",
     ".agents/skills/transcribe",
     ".claude/skills/transcribe",
 )
@@ -244,6 +245,7 @@ def selected(path: str, os_name: str) -> bool:
         in {
             "bin/chrome-tabs-to-markdown",
             "bin/clean_downloads.py",
+            "bin/ssh-keygen-keychain",
             ".claude/skills/transcribe",
         }
     )
@@ -452,6 +454,7 @@ SCRATCH_FILES = {
     "bin/$": "",
     "bin/chrome-tabs-to-markdown": "",
     "bin/clean_downloads.py": "",
+    "bin/ssh-keygen-keychain": "",
     "Library/Fonts/f.otf": "",
     "Library/Application Support/with space.txt": "",
     "README.md": "",

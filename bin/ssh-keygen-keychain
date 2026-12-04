@@ -1,0 +1,65 @@
+#!/bin/bash
+
+# Copyright © 2026 Michael Shields
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# usage: ssh-keygen-keychain [KEY]
+#
+# Creates an RSA-4096 key, ~/.ssh/id_rsa by default, whose random passphrase
+# only the macOS Keychain holds. ssh-keygen and Apple's ssh-add read the
+# passphrase from an askpass helper, so it never reaches the screen, the
+# clipboard, a command line or shell history.
+
+set -euo pipefail
+
+key=${1:-$HOME/.ssh/id_rsa}
+# The Keychain remembers the passphrase by path.
+[[ $key == /* ]] || key=$PWD/$key
+ssh_add=${SSH_KEYGEN_KEYCHAIN_SSH_ADD:-/usr/bin/ssh-add}
+
+if [[ -e $key || -L $key || -e $key.pub || -L $key.pub ]]; then
+    echo "ssh-keygen-keychain: $key already exists" >&2
+    exit 1
+fi
+
+(umask 077 && mkdir -p "${key%/*}")
+
+helper_dir=$(mktemp -d "${TMPDIR:-/tmp}/ssh-keygen-keychain.XXXXXX")
+key_unsaved=
+cleanup() {
+    rm -rf "$helper_dir"
+    # Without the Keychain entry nothing knows the passphrase, so the key is
+    # unusable.
+    if [[ -n $key_unsaved ]]; then
+        rm -f "$key" "$key.pub"
+    fi
+}
+trap cleanup EXIT
+
+askpass=$helper_dir/askpass
+cat >"$askpass" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$SSH_KEYGEN_KEYCHAIN_PASSPHRASE"
+EOF
+chmod 700 "$askpass"
+
+passphrase=$(openssl rand -base64 32)
+export SSH_ASKPASS=$askpass SSH_ASKPASS_REQUIRE=force
+
+SSH_KEYGEN_KEYCHAIN_PASSPHRASE=$passphrase \
+    ssh-keygen -q -t rsa -b 4096 -f "$key" </dev/null
+key_unsaved=1
+SSH_KEYGEN_KEYCHAIN_PASSPHRASE=$passphrase \
+    "$ssh_add" --apple-use-keychain "$key" </dev/null
+key_unsaved=

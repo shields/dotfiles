@@ -105,6 +105,7 @@ linux)
         ':(exclude).gnupg/gpg-agent.conf'
         ':(exclude)bin/chrome-tabs-to-markdown'
         ':(exclude)bin/clean_downloads.py'
+        ':(exclude)bin/ssh-keygen-keychain'
         ':(exclude).agents/skills/transcribe'
         ':(exclude).claude/skills/transcribe'
     )
