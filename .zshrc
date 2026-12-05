@@ -277,6 +277,9 @@ export ZOXIDE_CMD_OVERRIDE=j
 # Starship owns the prompt; AWS otherwise adds a right prompt when loaded late.
 SHOW_AWS_PROMPT=false
 
+# Starship shows the result; see starship.toml.
+zstyle ':git-prompt-watcher:archived' enabled yes
+
 plugins=(
     aws
     colorize
