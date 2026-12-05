@@ -1,6 +1,6 @@
 ---
 name: bughunt
-description: Fan out parallel subagents across a codebase to find and fix bugs — security first, then correctness, then anything else (broken docs, dead code, simplifications). Each slice runs in its own git worktree/branch via the Workflow tool; every fix is reviewed with /code-review max --fix and committed with git. Bugs that reach outside a slice are surfaced to the parent to coordinate; design/behavior changes and unclear items are surfaced to the user, never applied. When done, cherry-pick every branch's commits back onto the original branch so each fix stays a distinct commit, then test the whole stack and fix-forward any breakage. Trigger when the user asks to hunt, sweep, or audit a codebase for bugs, or runs /bughunt.
+description: Fan out parallel subagents across a codebase to find and fix bugs — security first, then correctness, then anything else (broken docs, dead code, simplifications). Each slice runs in its own git worktree/branch via the Workflow tool; every fix is reviewed with /code-review <level> --fix and committed with git. Bugs that reach outside a slice are surfaced to the parent to coordinate; design/behavior changes and unclear items are surfaced to the user, never applied. When done, cherry-pick every branch's commits back onto the original branch so each fix stays a distinct commit, then test the whole stack and fix-forward any breakage. Trigger when the user asks to hunt, sweep, or audit a codebase for bugs, or runs /bughunt.
 ---
 
 <!--
@@ -54,7 +54,7 @@ behavior changes, and do not touch anything ambiguous — **surface those instea
 Run the script below **inline** via the Workflow tool (`script: …`), passing
 `args: { direction: <$ARGUMENTS, verbatim>, prefix: <the unique run prefix from Preconditions> }`.
 It scouts the repo into disjoint slices and runs one worktree-isolated agent per slice:
-find → fix → `/code-review max --fix` → `git commit`. It returns the per-slice branches (all
+find → fix → `/code-review <level> --fix` → `git commit`. It returns the per-slice branches (all
 under your unique prefix) plus everything surfaced (cross-cutting bugs, design changes,
 unclear items).
 
@@ -68,7 +68,7 @@ export const meta = {
     {
       title: "Hunt",
       detail:
-        "one worktree agent per slice: find -> fix -> /code-review max --fix -> git commit",
+        "one worktree agent per slice: find -> fix -> /code-review <level> --fix -> git commit",
     },
   ],
 };
@@ -166,7 +166,7 @@ function huntPrompt(s, direction, prefix) {
     `**Steps:**`,
     `1. Read your slice's files and find real bugs. Be skeptical: skip nitpicks and false positives, only fix what you can justify.`,
     `2. Create your branch: run "git switch -c ${prefix}/${s.id}"; if that name already exists (git exits 128), use a unique variant like "${prefix}/${s.id}-$RANDOM". Fix the clear bugs and safe simplifications in place, within your owned paths only.`,
-    `3. Review your own diff before committing: invoke "/code-review max --fix" to apply its findings. If you cannot invoke that skill from here, instead re-read your full diff critically for security, correctness, and over-complication, and fix what you find.`,
+    `3. Review your own diff before committing: invoke "/code-review <level> --fix" to apply its findings, with level "max" only if the diff changes authentication/authorization, cryptography or secret handling, locking or other concurrency primitives, or database schemas/migrations (not code that merely reads or writes data), "xhigh" for other changes to logic or behavior, and "high" for small or mechanical ones. If you cannot invoke that skill from here, instead re-read your full diff critically for security, correctness, and over-complication, and fix what you find.`,
     `4. Stage the fix and commit with "git commit" from your worktree root (run "git rev-parse --show-toplevel"), with a clear commit message. Respect the repository's commit hooks. Several focused commits are fine.`,
     `5. After committing, set branch to the actual branch name you used and headSha to "git rev-parse HEAD".`,
     ``,
@@ -265,7 +265,7 @@ surface it in the report instead of guessing.
 
 On the integrated tree, work `crossCutting` (deduped, **security → correctness → other**). These
 are the "larger bugs" the parent owns. For each that is a genuine **bug**, fix it (spawn a
-focused Agent for big ones), then `/code-review max --fix` and `git commit` — this is new
+focused Agent for big ones), then `/code-review <level> --fix` and `git commit` — this is new
 code, so it does get reviewed. Anything that is really a **design/behavior change** or is
 unclear goes to the surfaced list instead; do not apply it.
 
@@ -277,7 +277,7 @@ test`), then `package.json` scripts, then language defaults (`cargo test`, `go t
 `uv run pytest`, etc.).
 
 If it **fails**, fix-forward: dispatch fixer Agent(s) to repair the breakage (they may edit
-anywhere; each runs `/code-review max --fix` + `git commit`), then re-run the full check. Repeat up to
+anywhere; each runs `/code-review <level> --fix` + `git commit`), then re-run the full check. Repeat up to
 **3 rounds**. If it still fails, stop and report the failing output — do not keep grinding.
 
 ## Step 5 — Clean up and report
@@ -308,4 +308,5 @@ Then tell the user, concisely:
 - **Cherry-pick rewrites SHAs.** The commits that land on the original branch are new commits, not the slice branches' originals — so the recorded `headSha` is provenance only (that's why Step 2 uses `-x`), and Step 5 must clean up with `git branch -D`, not `-d` (the ancestor-based "is it merged?" check no longer recognizes them).
 - **No per-slice full test — only the final stack test.** Slices may individually break the build; that is expected and is what Step 4's fix-forward catches.
 - **Agents fix, they don't redesign.** Bugs + safe simplifications + doc fixes only. Design/behavior changes and unclear items are surfaced, never applied.
-- **Only new code gets reviewed at the end.** The cherry-picks (Step 2) replay already-reviewed commits, so they need no review; the cross-cutting (Step 3) and fix-forward (Step 4) changes are new, so they go through `/code-review max --fix` + `git commit`.
+- **Only new code gets reviewed at the end.** The cherry-picks (Step 2) replay already-reviewed commits, so they need no review; the cross-cutting (Step 3) and fix-forward (Step 4) changes are new, so they go through `/code-review <level> --fix` + `git commit`.
+- **Always pass the review level.** Choose it for every review by the rule in the hunt prompt's step 3; a bare `/code-review` reuses the last level typed. `max` starts many reviewer agents and costs far more than `xhigh`, so it is only for the sensitive change types that rule lists.
