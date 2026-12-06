@@ -84,12 +84,12 @@ bindkey '^I' fzf-tab-complete
     "git": "alias gc='git commit'; alias gcl='git clone'; compdef _files git-test",
     "git-auto-fetch": 'git-fetch-all() { print FETCH >> "$ZDOTDIR/events"; }',
     "git-prompt-watcher": """
-_stop_git_watcher() { :; }
-_check_git_repo_change() { :; }
-_git_prompt_watcher_exit() { :; }
-chpwd_functions+=(_check_git_repo_change)
-zshexit_functions+=(_git_prompt_watcher_exit)
-TRAPUSR1() { print SIGNAL >> "$ZDOTDIR/events"; }
+(( $+functions[git-prompt-watcher_plugin_unload] )) && git-prompt-watcher_plugin_unload
+git-prompt-watcher_plugin_unload() {
+    chpwd_functions=(${chpwd_functions:#_watcher_stub_chpwd})
+    unfunction git-prompt-watcher_plugin_unload
+}
+chpwd_functions+=(_watcher_stub_chpwd)
 """,
     "kubectl": "compdef _files kubectl-test",
     "zoxide": 'j() { builtin cd -- "$@"; }',
@@ -107,7 +107,7 @@ _test_snapshot() {{
         "md=${{+functions[md]}}" "wt=${{snapshot_comps[wt]-}}"
         "space=${{snapshot_comps[command with spaces]-}}"
         "cloud=${{snapshot_comps[cloud-test]-}}"
-        "tab=$(bindkey '^I')" "trap=${{+functions[TRAPUSR1]}}"
+        "tab=$(bindkey '^I')"
         "j=${{+functions[j]}}" "cwd=$PWD"
     )
     print -r -- "${{(j: :)state}}" >> "$ZDOTDIR/events"
@@ -285,7 +285,6 @@ def assert_complete(record: str) -> None:
         "space=_files",
         "cloud=_files",
         'tab="^I" fzf-tab-complete',
-        "trap=1",
         "j=1",
     ):
         assert expected in record
@@ -322,13 +321,6 @@ def test_commands_run_before_and_between_plugin_loads(shell: Shell) -> None:
     assert records.count("FETCH") == 1
     assert records.count("load:zoxide") == 1
     assert_complete(next(line for line in records if line.startswith("done ")))
-    # Check the trap after returning from the deferred loader's scope.
-    _ = os.write(shell.fd, b"kill -USR1 $$; _test_snapshot after\n")
-    later = shell.wait_for("after ")
-    assert "SIGNAL\n" in later
-    assert_complete(
-        next(line for line in later.splitlines() if line.startswith("after "))
-    )
 
 
 @needs_defer
@@ -343,11 +335,11 @@ def test_resourcing_pending_and_completed_startup(shell: Shell) -> None:
     assert_complete(
         [line for line in records.splitlines() if line.startswith("done ")][-1]
     )
-    command = "print hooks:${(M)chpwd_functions:#_check_git_repo_change}"
+    command = "print hooks:${(M)chpwd_functions:#_watcher_stub_chpwd}"
     command += ' >> "$ZDOTDIR/events"\n'
     _ = os.write(shell.fd, command.encode())
     records = shell.wait_for("hooks:")
-    assert "hooks:_check_git_repo_change\n" in records
+    assert "hooks:_watcher_stub_chpwd\n" in records
 
 
 @needs_defer

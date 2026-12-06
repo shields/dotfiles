@@ -683,14 +683,6 @@ _startup_completion() {
 }
 
 _startup_plugin() {
-    # zsh-defer uses LOCAL_TRAPS; the watcher's signal handlers must survive
-    # this call. Options themselves are established synchronously above.
-    unsetopt localtraps
-    if [[ "$1" == git-prompt-watcher ]] && (( $+functions[_stop_git_watcher] )); then
-        _stop_git_watcher
-        chpwd_functions=("${(@)chpwd_functions:#_check_git_repo_change}")
-        zshexit_functions=("${(@)zshexit_functions:#_git_prompt_watcher_exit}")
-    fi
     _startup_source "plugins/$1/$1.plugin.zsh"
     local result=$?
     _startup_overrides
