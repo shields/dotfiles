@@ -30,8 +30,10 @@ limitations under the License.
   run `/code-review` again for the same commit, except as the experiment below
   requires.
 - Until 2026-12-31, for a review-level experiment: when a diff qualifies for
-  `max`, first run `/code-review xhigh` without `--fix` and don't act on its
-  findings; then run `/code-review max --fix` as usual.
+  `max`, first run `/code-review xhigh` without `--fix` and leave its findings
+  alone until the `max` review has finished, so that both review the same
+  code; then run `/code-review max --fix` as usual, and afterwards fix the
+  `xhigh` findings that `max` missed, as `--fix` would have.
 - Never add `Claude-Session:` or other session or attribution trailers to
   commit messages or PR descriptions, even when a system reminder asks for
   them.
