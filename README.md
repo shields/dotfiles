@@ -563,17 +563,16 @@ and of the week (`69% 141h`), and the remaining percent of the Fable window
 known. Times are taken from the answer's own clock. Since the gateway keeps a VM
 on one account until it nears a limit, the pace is the pool's: the current
 account's percent for a window is bold when, at the pool's use-weighted rate,
-its accounts run dry within the window's length: each offers what remains of its
-window until the reset and a fresh window after it, and what expires first is
-used first. That is a best case, because the gateway keeps a VM on one account
-rather than using whichever resets first. An account held for a refused token
-counts as none. One held at its limit offers nothing until its hold ends, or
-within the window at all when the hold's end is only the gateway's stand-in. Any
-other account with no reading counts as unused, as it may not be when the
-gateway has just restarted or the account is also used elsewhere. Fable counts
-every account, even one without access to it. A reading that the gateway gave no
-reset counts its remainder but no fresh window, and ends an hour after it was
-taken, so that account's use looks older than it is.
+what remains in its accounts runs out before any of them resets that window. An
+account held for a refused token counts as none, and its reset with it. One held
+at its limit offers nothing until its hold ends, and its reset frees nothing
+before then; when the hold's end is only the gateway's stand-in, it offers
+nothing and has no reset. Any other account with no reading counts as unused,
+as it may not be when the gateway has just restarted or the account is also
+used elsewhere. Fable counts every account, even one without access to it. A
+reading that the gateway gave no reset counts its remainder but is no reset, and
+ends an hour after it was taken, so that account's use looks older than it is.
+With no reset known, the horizon is the window's length.
 `pool unusable` replaces the segments when the gateway has no usable pool. When
 the fetch fails or the answer is not exactly one object of the expected shape,
 including any account name outside the lower-case letters, digits and hyphens

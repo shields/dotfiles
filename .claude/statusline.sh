@@ -242,18 +242,17 @@ def valid:
 '
 # The gateway keeps a VM on one account until it nears a limit, so the current
 # account's figure for a window is bold when the pool, not that account, runs
-# dry within the window's length at the pool's use-weighted rate. With u an
-# account's use in percent, e the time elapsed in its window and W the window's
-# length, the rate is (Σu)²/Σ(u·e) per unit of time. Each account offers its
-# remainder until its reset and a fresh window after that, and the use is drawn
-# from whatever is on offer that expires first, so this is the pool's best case;
-# a remainder that the rate cannot reach before its reset is lost. Amounts are
-# scaled by Σ(u·e) to keep the arithmetic in integers, which keeps the
-# boundaries exact. An account held for a refused token may never serve again,
-# so it is no capacity. One held at its limit offers nothing until its hold
-# ends, or within the window at all when the gateway estimated the hold's end. A
-# reading the gateway gave no reset offers its remainder throughout and no fresh
-# window.
+# dry before the first reset of that window in any account, at the pool's
+# use-weighted rate. With u an account's use in percent, e the time elapsed in
+# its window and W the window's length, the rate is (Σu)²/Σ(u·e) per unit of
+# time. No remainder expires before the first reset, so the order in which the
+# gateway uses the accounts does not matter. Amounts are scaled by Σ(u·e) to
+# keep the arithmetic in integers, which keeps the boundaries exact. An account
+# held for a refused token may never serve again, so it is no capacity and its
+# reset is none. One held at its limit offers nothing until its hold ends, or at
+# all when the gateway estimated the hold's end, and its reset counts from the
+# hold's end. A reset the gateway did not give is none either. With no reset
+# known the horizon is W, by which every window resets.
 # shellcheck disable=SC2016 # jq variables, not shell
 pool_render='
 def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;
@@ -277,34 +276,19 @@ select(valid)
               else left(.heldUntil; $win) end) as $h
            | ([.buckets[] | select(.bucket == $b and .expires > $now)]
               | .[0]) as $r
-           | if $r == null then {u: 0, ue: 0, parts: [{a: $h, d: null, c: 100}]}
+           | if $r == null then {u: 0, ue: 0, a: $h, c: 100, reset: null}
              else
                  ($r.utilization | used) as $u
-                 | (if $r.estimated then null else left($r.expires; $win) end) as $x
-                 | {u: $u, ue: ($u * ($win - left($r.expires; $win))),
-                    parts: (if $x != null and $x <= $h then [{a: $h, d: null, c: 100}]
-                            else [{a: $h, d: $x, c: (100 - $u)}]
-                                 + (if $x == null then [] else [{a: $x, d: null, c: 100}] end)
-                            end)}
+                 | left($r.expires; $win) as $x
+                 | {u: $u, ue: ($u * ($win - $x)), a: $h, c: (100 - $u),
+                    reset: (if $r.estimated then null else ([$x, $h] | max) end)}
              end] as $items
+          | ([$items[].reset | values] | min // $win) as $end
           | ($items | map(.u) | add // 0) as $su
-          | ($su * $su) as $r2
           | ($items | map(.ue) | add // 0) as $d
-          | ($items | map(.parts[]) | sort_by(.d == null, .d)) as $parts
-          | ([0, $win] + ($parts | map(.a, (.d // empty))) | unique) as $times
-          | reduce range(1; $times | length) as $i
-              ({dry: false, left: ($parts | map(.c * $d))};
-               ($r2 * ($times[$i] - $times[$i - 1])) as $need
-               | reduce range($parts | length) as $j
-                   (. + {need: $need};
-                    $parts[$j] as $p
-                    | if $p.a <= $times[$i - 1] and ($p.d == null or $p.d >= $times[$i])
-                      then ([.left[$j], .need] | min) as $take
-                           | .left[$j] -= $take
-                           | .need -= $take
-                      else . end)
-               | .dry = (.dry or .need > 0))
-          | .dry;
+          | [$items[].a | select(. < $end)] + [$end]
+          | any(.[]; . as $t
+                | $su * $su * $t > $d * ([$items[] | select(.a < $t) | .c] | add // 0));
         {"5h": ahead("5h"; 18000), "7d": ahead("7d"; 604800),
          "7d_oi": ahead("7d_oi"; 604800)} as $ahead
       | def remaining($util; $b; $cur):

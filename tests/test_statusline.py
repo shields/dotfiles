@@ -963,21 +963,28 @@ def test_an_idle_account_keeps_the_pool_on_pace(statusline: Statusline) -> None:
 
 def test_elapsed_time_is_weighted_by_use(statusline: Statusline) -> None:
     # The oldest window is nearly unused, so it does not stretch the pool's
-    # time: 63% over a use-weighted 1.26 days outruns two accounts.
+    # time: 33% over a use-weighted 36 hours is 132% by b's reset, more than its
+    # 70%. Over the plain mean of 90 hours it would be 52.8%. a's hold has a
+    # stand-in end, so a offers nothing, and its reset is not the first.
     line = pooled(
         statusline,
-        account("a", bucket("7d", 0.03, WEEK - 6.5 * 24 * HOUR)),
-        account("b", bucket("7d", 0.6, WEEK - 24 * HOUR)),
+        account(
+            "a",
+            bucket("7d", 0.03, WEEK - 6.5 * 24 * HOUR),
+            held=5 * 60,
+            hold_estimated=True,
+        ),
+        account("b", bucket("7d", 0.3, WEEK - 24 * HOUR)),
         current="b",
     )
-    assert line == f" {LEFT} · a 97% 12h · {BOLD}b{NOBOLD} {AHEAD} 144h"
+    assert line == f" {LEFT} · a out 5m · {BOLD}b{NOBOLD} {BOLD}70%{NOBOLD} 144h"
 
 
 def test_a_reading_with_no_reset_does_not_hide_a_fast_account(
     statusline: Statusline,
 ) -> None:
     # The gateway gives a reading with no reset an hour to live, which looks
-    # like a window nearly over.
+    # like a window nearly over and, taken for a reset, would be the first.
     line = pooled(
         statusline,
         account("a", bucket("7d", 0.02, HOUR, estimated=True)),
@@ -1043,7 +1050,7 @@ def test_a_refused_hold_that_has_ended_is_capacity_again(
 
 
 def test_a_held_accounts_use_counts(statusline: Statusline) -> None:
-    # 100% and 10% halfway through the week outrun two accounts' 100%.
+    # 110% in half a week outruns the 90% on offer before the resets.
     line = pooled(
         statusline,
         account("a", bucket("7d", 1, WEEK / 2), held=WEEK / 2),
@@ -1133,9 +1140,9 @@ def test_the_first_live_reading_of_a_window_counts(statusline: Statusline) -> No
 @pytest.mark.parametrize(
     ("other", "ahead"),
     [
-        # 250% counts as 100%: with the current 10%, 110% outruns 100%.
+        # 250% counts as 100%: with the current 10%, 110% outruns the 90% left.
         (2.5, True),
-        # -50% counts as 0%, leaving 10% against 100%.
+        # -50% counts as 0%, leaving 10% against the 190% left.
         (-0.5, False),
     ],
 )
@@ -1190,11 +1197,10 @@ def test_each_window_is_judged_for_the_pool_on_its_own(
     )
 
 
-def test_an_account_about_to_reset_gives_the_pool_a_fresh_week(
+def test_the_pool_is_judged_only_until_the_first_reset(
     statusline: Statusline,
 ) -> None:
-    # 165% of use at 1.34 %/h outruns two accounts' steady 1.19 %/h, but s
-    # gets a new week in 11h, so 135% is on offer by 98h against 131.75%.
+    # At 1.34 %/h, s2's 35% lasts 26 hours, longer than the 11 until s resets.
     line = pooled(
         statusline,
         account("s", bucket("7d", 1, 11 * HOUR), held=11 * HOUR),
@@ -1202,6 +1208,24 @@ def test_an_account_about_to_reset_gives_the_pool_a_fresh_week(
         current="s2",
     )
     assert line == f" {LEFT} · s out 11h · {BOLD}s2{NOBOLD} 35% 98h"
+
+
+@pytest.mark.parametrize(("used", "ahead"), [(0.41, False), (0.9, True)])
+def test_a_dry_spell_counts_only_before_the_first_reset(
+    statusline: Statusline, used: float, *, ahead: bool
+) -> None:
+    # At 2.45 %/h, the 63% on offer lasts past s's reset in 13 hours, though
+    # the pool would be dry well before s2 resets at 100. At 3.38 %/h, 14% does
+    # not last.
+    line = pooled(
+        statusline,
+        account("s", bucket("7d", 0.98, 13 * HOUR)),
+        account("s2", bucket("7d", 0.98, 100 * HOUR)),
+        account("s3", bucket("7d", used, 142 * HOUR)),
+        current="s3",
+    )
+    pct = f"{100 - round(used * 100)}%"
+    assert current_7d(line) == (f"{BOLD}{pct}{NOBOLD}" if ahead else pct)
 
 
 @pytest.mark.parametrize(
@@ -1226,7 +1250,7 @@ def test_a_limit_hold_counts_until_it_ends(
 
 
 @pytest.mark.parametrize(("estimated", "ahead"), [(False, False), (True, True)])
-def test_a_stand_in_hold_is_no_capacity_for_the_whole_window(
+def test_a_stand_in_hold_is_no_capacity_at_all(
     statusline: Statusline, *, estimated: bool, ahead: bool
 ) -> None:
     # A hold of 5 minutes is capacity at its end, unless the gateway made up
@@ -1241,12 +1265,12 @@ def test_a_stand_in_hold_is_no_capacity_for_the_whole_window(
 
 
 @pytest.mark.parametrize(("estimated", "ahead"), [(False, False), (True, True)])
-def test_a_stand_in_hold_outlasts_the_accounts_reading(
+def test_a_stand_in_hold_outlasts_the_accounts_reset(
     statusline: Statusline, *, estimated: bool, ahead: bool
 ) -> None:
-    # b's reading resets in an hour, after its hold's end in 5 minutes. That
-    # end makes b capacity unless the gateway made it up, which leaves b none
-    # for the whole window despite the reading.
+    # b's reading resets in an hour, after its hold's end in 5 minutes, and is
+    # the first reset. When the gateway made up that end, b may be held past
+    # its reset, so the first reset is a's, and b is no capacity before it.
     line = pooled(
         statusline,
         account("a", bucket("7d", 0.6, WEEK / 2)),
@@ -1257,11 +1281,12 @@ def test_a_stand_in_hold_outlasts_the_accounts_reading(
 
 
 @pytest.mark.parametrize(("estimated", "ahead"), [(False, False), (True, True)])
-def test_an_estimated_reading_gets_no_fresh_window(
+def test_an_estimated_reset_is_no_reset(
     statusline: Statusline, *, estimated: bool, ahead: bool
 ) -> None:
-    # a's remainder is lost in an hour, and its fresh week, counted for an
-    # exact reset, covers b's use only just: 141.2% against 140.9%.
+    # Given exactly, a's reset in an hour is the first. Estimated, it is none:
+    # the first is b's in 120 hours, by which the pool uses 140.9% of the 137%
+    # on offer.
     line = pooled(
         statusline,
         account("a", bucket("7d", 0.03, HOUR, estimated=estimated)),
@@ -1271,23 +1296,69 @@ def test_an_estimated_reading_gets_no_fresh_window(
     assert current_7d(line) == (AHEAD if ahead else "40%")
 
 
-def test_idle_capacity_that_resets_is_credited_only_as_far_as_it_is_used(
-    statusline: Statusline,
+@pytest.mark.parametrize(
+    ("held", "ahead"),
+    [
+        # b's 60% lasts 46 hours, past a's reset at 12.
+        (None, False),
+        # Held past its reset at 12, a frees nothing until 140, and b's 60% is
+        # gone by then.
+        (140 * HOUR, True),
+    ],
+)
+def test_a_reset_while_held_frees_nothing_until_the_hold_ends(
+    statusline: Statusline, held: float | None, *, ahead: bool
 ) -> None:
-    # The pool's rate consumes only part of a's 97% before its reset in 12h.
-    # Crediting all of it would leave b's use covered; capped, 186.4 outruns
-    # 175.5.
     line = pooled(
         statusline,
-        account("a", bucket("7d", 0.03, 12 * HOUR)),
+        account("a", bucket("7d", 0.03, 12 * HOUR), held=held),
         account("b", bucket("7d", 0.4, 144 * HOUR)),
         current="b",
     )
-    assert current_7d(line) == f"{BOLD}60%{NOBOLD}"
+    assert current_7d(line) == (f"{BOLD}60%{NOBOLD}" if ahead else "60%")
+
+
+def test_a_refused_accounts_reset_is_no_reset(statusline: Statusline) -> None:
+    # a's reset in an hour would end the horizon there, before b's 40% is gone.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.5, HOUR), held=5 * 60, hold="refused"),
+        account("b", bucket("7d", 0.6, WEEK / 2)),
+        current="b",
+    )
+    assert current_7d(line) == AHEAD
+
+
+def test_an_account_back_at_the_first_reset_is_no_capacity_before_it(
+    statusline: Statusline,
+) -> None:
+    # a returns at the instant b resets, so only b's 40% is on offer before
+    # then, and 60% outruns it.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0, WEEK), held=WEEK / 2),
+        account("b", bucket("7d", 0.6, WEEK / 2)),
+        current="b",
+    )
+    assert current_7d(line) == AHEAD
+
+
+@pytest.mark.parametrize(("estimated", "ahead"), [(False, False), (True, True)])
+def test_with_no_reset_known_the_horizon_is_the_window(
+    statusline: Statusline, *, estimated: bool, ahead: bool
+) -> None:
+    # 45% halfway through the week is 90% by its end, more than the 55% left,
+    # but only 45% by the reset in 84 hours.
+    line = pooled(
+        statusline,
+        account("a", bucket("7d", 0.45, WEEK / 2, estimated=estimated)),
+        current="a",
+    )
+    assert current_7d(line) == (f"{BOLD}55%{NOBOLD}" if ahead else "55%")
 
 
 @pytest.mark.parametrize(("used", "ahead"), [(0.5, False), (0.6, True)])
-def test_accounts_that_reset_together_count_one_fresh_window_each(
+def test_accounts_that_reset_together_share_one_horizon(
     statusline: Statusline, used: float, *, ahead: bool
 ) -> None:
     # Two windows halfway through sustain 100% between them: 60% each outruns
