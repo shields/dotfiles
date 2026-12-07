@@ -145,6 +145,13 @@ Throwaway VMs belong to `cog`, in shields/cog; the README states the contract.
   `/Library/Application Support/ClaudeCode/`. A model ID change in `cg` needs
   the same change there, without the `[1m]` suffix that Claude Code ignores when
   it matches prices; `tests/test_zsh_startup.py` checks that they agree.
+- `provision/claude-throwaway-prompts.json` is a managed `PermissionRequest`
+  hook that denies a Bash or Monitor prompt where `/etc/cog-throwaway` exists.
+  `provision/linux-system.sh` installs it beside the pricing on every Linux
+  machine, so the hook tests the marker each time it runs: `cog` writes the
+  marker after provisioning. It must be a managed hook, since `cog`'s managed
+  settings set `allowManagedHooksOnly`. As a reader of the throwaway marker it
+  belongs to the contract below, and the README lists it.
 - `cog` reads `./provision.sh`, `.claude/settings.json` (the `git push` deny
   rules, the `git_guard.py` hook and the status line) and
   `tools/configure_codex.py` from a checkout, and this repository reads the

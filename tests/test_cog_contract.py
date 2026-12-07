@@ -33,6 +33,7 @@ READERS = [
     (".zsh.d/wt.zsh", GATEWAY_MARKER),
     (".codex/hooks/git_guard.py", GATEWAY_MARKER),
     ("tools/configure_codex.py", THROWAWAY_MARKER),
+    ("provision/claude-throwaway-prompts.json", THROWAWAY_MARKER),
     ("provision.sh", GATEWAY_MARKER),
 ]
 

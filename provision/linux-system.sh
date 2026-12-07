@@ -88,3 +88,7 @@ install -d -m 755 -o "$user" -g "$group" /home/linuxbrew/.linuxbrew
 install -d -m 755 /etc/claude-code /etc/claude-code/managed-settings.d
 install -m 644 "$(dirname "${BASH_SOURCE[0]}")/claude-model-pricing.json" \
     /etc/claude-code/managed-settings.d/50-model-pricing.json
+# A throwaway VM runs only managed hooks. This one tests the marker each time
+# it runs, because cog writes the marker after provisioning.
+install -m 644 "$(dirname "${BASH_SOURCE[0]}")/claude-throwaway-prompts.json" \
+    /etc/claude-code/managed-settings.d/60-throwaway-prompts.json

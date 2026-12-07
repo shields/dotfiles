@@ -15,12 +15,16 @@
 # provision/linux-system.sh installs packages, edits /etc and changes login
 # shells, so these tests read it, run its apt update loop against a stub
 # apt-get, and run the whole script only with every command that changes the
-# machine replaced by a stub.
+# machine replaced by a stub. The script only copies the managed settings
+# drop-ins, so the tests of the hook that it installs run the hook's command.
 
+import json
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -206,8 +210,9 @@ def test_a_regular_user_is_provisioned_to_the_end(tmp_path: Path) -> None:
         "install",
         "install",
         "install",
+        "install",
     ]
-    assert calls[-3] == "install -d -m 755 -o alice -g alice /home/linuxbrew/.linuxbrew"
+    assert calls[-4] == "install -d -m 755 -o alice -g alice /home/linuxbrew/.linuxbrew"
 
 
 def test_apt_runs_noninteractively_and_waits_for_the_dpkg_lock() -> None:
@@ -282,18 +287,22 @@ def test_locale_is_generated_only_when_missing() -> None:
     assert "en_US" in LINES[line_index(r"grep -qix")]
 
 
-def test_claude_model_pricing_is_a_managed_drop_in(tmp_path: Path) -> None:
+def test_claude_settings_are_managed_drop_ins(tmp_path: Path) -> None:
     _, calls = run_script(tmp_path, "alice")
-    assert calls[-2] == (
+    assert calls[-3] == (
         "install -d -m 755 /etc/claude-code /etc/claude-code/managed-settings.d"
     )
-    assert calls[-1].endswith(
+    assert calls[-2].endswith(
         " /etc/claude-code/managed-settings.d/50-model-pricing.json"
     )
+    assert calls[-1].endswith(
+        " /etc/claude-code/managed-settings.d/60-throwaway-prompts.json"
+    )
     assert (REPO / "provision" / "claude-model-pricing.json").is_file()
+    assert (REPO / "provision" / "claude-throwaway-prompts.json").is_file()
 
 
-def test_claude_model_pricing_is_read_from_the_scripts_own_directory(
+def test_claude_drop_ins_are_read_from_the_scripts_own_directory(
     tmp_path: Path,
 ) -> None:
     provision = tmp_path / "provision"
@@ -324,7 +333,73 @@ def test_claude_model_pricing_is_read_from_the_scripts_own_directory(
             f"-m 644 {provision}/claude-model-pricing.json "
             "/etc/claude-code/managed-settings.d/50-model-pricing.json"
         ),
+        (
+            f"-m 644 {provision}/claude-throwaway-prompts.json "
+            "/etc/claude-code/managed-settings.d/60-throwaway-prompts.json"
+        ),
     ]
+
+
+def throwaway_prompt_hook(marker: Path) -> subprocess.CompletedProcess[str]:
+    settings = cast(
+        "dict[str, dict[str, list[dict[str, object]]]]",
+        json.loads((REPO / "provision" / "claude-throwaway-prompts.json").read_text()),
+    )
+    assert set(settings) == {"hooks"}
+    assert set(settings["hooks"]) == {"PermissionRequest"}
+    (entry,) = settings["hooks"]["PermissionRequest"]
+    assert entry["matcher"] == "Bash|Monitor"
+    (hook,) = cast("list[dict[str, str | int]]", entry["hooks"])
+    assert set(hook) == {"type", "command", "timeout", "onFailure"}
+    assert hook["type"] == "command"
+    assert hook["timeout"] == 10
+    assert hook["onFailure"] == "block"
+    command = cast("str", hook["command"])
+    assert command.count("/etc/cog-throwaway") == 1
+    request: dict[str, object] = {
+        "session_id": "s",
+        "transcript_path": str(marker.parent / "t.jsonl"),
+        "cwd": str(marker.parent),
+        "hook_event_name": "PermissionRequest",
+        "tool_name": "Bash",
+        "tool_input": {"command": 'rm -rf "$DIR"/*'},
+        "permission_suggestions": [],
+    }
+    script = command.replace("/etc/cog-throwaway", shlex.quote(str(marker)))
+    return subprocess.run(
+        ["/bin/sh", "-c", script],
+        input=json.dumps(request),
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+
+
+def test_throwaway_prompt_hook_denies_on_a_throwaway_machine(tmp_path: Path) -> None:
+    marker = tmp_path / "cog-throwaway"
+    marker.touch()
+    result = throwaway_prompt_hook(marker)
+    assert (result.returncode, result.stderr) == (0, "")
+    output = cast("dict[str, dict[str, object]]", json.loads(result.stdout))
+    assert set(output) == {"hookSpecificOutput"}
+    specific = output["hookSpecificOutput"]
+    assert specific["hookEventName"] == "PermissionRequest"
+    decision = cast("dict[str, str]", specific["decision"])
+    assert set(decision) == {"behavior", "message"}
+    assert decision["behavior"] == "deny"
+    for phrase in (
+        "${NAME:?}",
+        "Do not work around the check",
+        "skip the removal",
+        "tell the user",
+    ):
+        assert phrase in decision["message"]
+
+
+def test_throwaway_prompt_hook_leaves_other_machines_alone(tmp_path: Path) -> None:
+    result = throwaway_prompt_hook(tmp_path / "cog-throwaway")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
 def test_script_never_calls_sudo() -> None:

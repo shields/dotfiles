@@ -465,12 +465,13 @@ This repository reads two marker files that `cog` writes in the guest:
 `/etc/cog-throwaway`, whose presence makes the machine a throwaway VM, and
 `/etc/cog-gateway`, one line holding the VM's UUID, or `cloudflare`.
 `.zshrc`, `.zshenv`, `.zsh.d/wt.zsh`, `.codex/hooks/git_guard.py`,
-`.claude/statusline.sh`, `tools/configure_codex.py` and `provision.sh` read
-them, and `tests/test_cog_contract.py` checks that each names its marker and
-that `.claude/settings.json` satisfies the list above. Where the second file
-holds a UUID, `wt` names a new worktree's branch `cog/UUID/worktree-NAME`,
-since the gateway accepts pushes only to `cog/UUID/*`. Where `/etc/cog-gateway`
-exists, `provision.sh` leaves the credential helper for `https://github.com` in
+`.claude/statusline.sh`, `tools/configure_codex.py`,
+`provision/claude-throwaway-prompts.json` and `provision.sh` read them, and
+`tests/test_cog_contract.py` checks that each names its marker and that
+`.claude/settings.json` satisfies the list above. Where the second file holds a
+UUID, `wt` names a new worktree's branch `cog/UUID/worktree-NAME`, since the
+gateway accepts pushes only to `cog/UUID/*`. Where `/etc/cog-gateway` exists,
+`provision.sh` leaves the credential helper for `https://github.com` in
 `~/.config/git/config` alone, because `cog` puts the gateway's helper there
 (replacing the `gh` helper that an earlier run wrote).
 
@@ -479,6 +480,24 @@ exists, `provision.sh` leaves the credential helper for `https://github.com` in
 as a way to hide the marker: when it names any other path, the hook denies
 `git push` as on a machine with no gateway, so nothing that sets the hook's
 environment can lift the push check. Export it only in a test.
+
+In a throwaway VM, Claude Code runs in bypass permissions mode, and the managed
+settings that `cog` writes allow only managed permission rules and hooks, so the
+Bash prompts that remain come from Claude Code's own safety checks, such as the
+one for an `rm` that could reach `/`, the home directory or the working
+directory. Claude Code denies that prompt itself after two minutes (at once
+after three have gone unanswered in a session, and in `claude -p`); the other
+checks wait for an answer. On every Linux machine, `provision/linux-system.sh`
+installs `provision/claude-throwaway-prompts.json` as the managed settings
+drop-in `/etc/claude-code/managed-settings.d/60-throwaway-prompts.json`, since
+the VM runs only managed hooks. Its `PermissionRequest` hook for `Bash` and
+`Monitor` denies each prompt of those tools at once, in any permission mode,
+where `/etc/cog-throwaway` exists, and does nothing elsewhere; if the hook
+itself fails, Claude Code denies the prompt too. A person attached to the VM
+cannot approve what it denies. Its message tells the model not to work around
+the check, to send a command that deletes nothing again in plain syntax, to give
+a removal a literal path or skip it, and to tell the user. Claude's questions
+and plan mode still wait for an answer.
 
 A Lima VM holds no Claude token and no Fireworks key. `cog` points
 `api.anthropic.com` and `api.fireworks.ai` at its gateway in the VM's

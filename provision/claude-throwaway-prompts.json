@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -e /etc/cog-throwaway ] || exit 0; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"deny\",\"message\":\"This command would wait for approval, and no one answers permission prompts on this machine, so it was denied and not run. Do not work around the check with another tool or shell. A command that deletes nothing can be sent again in plain syntax that bash and zsh both read; that is not a workaround. A removal needs a specific literal path (a ${NAME:?} guard helps only for a variable that may be unset, not for HOME or one the command sets), and if its target is the working directory, a parent of it, the home directory or a system directory, or everything inside one, skip the removal. Finish the rest of the task and tell the user what you wanted to do and why.\"}}}'",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
