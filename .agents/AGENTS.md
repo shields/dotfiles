@@ -86,6 +86,17 @@ and travel with the code.
 - Don't start CPU burners or other synthetic load, even to reproduce a
   load-dependent failure. Find the race by tracing, or by making its timing
   deterministic.
+- From the first intermittent failure, record every run's exit status and
+  terminating signal: a crash (134, 139) is the bug, not noise. Build a minimal
+  standalone reproduction before changing code. Repeat only the failing test,
+  one run at a time, keeping only the failing runs' logs, and never alongside a
+  review or other heavy work.
+- After two failed fixes or three CI round trips for the same failure, report
+  even if told to keep going until CI passes: the hypotheses and evidence so
+  far, how established projects solve the same problem, and whether the
+  mechanism itself looks wrong. Then continue unless redirected. A fix is
+  unverified until the reproduction passes enough consecutive runs that the old
+  failure rate would almost surely have shown.
 
 ## Error handling
 
