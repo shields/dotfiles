@@ -655,6 +655,18 @@ def test_bundle_steps_and_comment() -> None:
     assert find(r"^\s+bin/docker-prune$") > find(r"^go clean -modcache")
 
 
+def test_toolchains_and_the_bun_cache_are_pruned_on_dev_only() -> None:
+    prune = find(r"^\s+rustup_prune_toolchains 30$")
+    assert openers(prune)[:1] == ['if modules_has "$modules_selection" dev; then']
+    assert LINES[prune + 1].strip() == "bun pm cache rm"
+    assert (
+        find(r'^\s+export PATH="\$rustup_prefix/bin:\$PATH"')
+        < find(r"^go clean -modcache")
+        < prune
+    )
+    assert sum("bun pm cache rm" in line for line in LINES) == 1
+
+
 def provision_uv_cache(home: Path, environment: dict[str, str]) -> str:
     header = find(r"-ef /Volumes/Data/src")
     snippet = "\n".join([LINES[header], *block(header), "fi"])
@@ -1061,6 +1073,8 @@ MACOS_SPINE = (
     "brew cleanup --prune=all",
     "uv cache prune",
     "go clean -modcache",
+    "rustup_prune_toolchains 30",
+    "bun pm cache rm",
     "bin/docker-prune",
     "macos_xcode",
     "macos_login_shell",
@@ -1118,6 +1132,10 @@ MACOS_SH_PLAIN_COMMANDS = (
     'desktoppr "$HOME/Library/Application Support/desktoppr/navy_blue.png"',
     "rm -rf /Applications/Emacs.app",
     "cupertino setup --keep-existing",
+    (
+        'find "$HOME/.cupertino" -maxdepth 1 -type f '
+        "-name '*.backup-*' -ctime +7 -delete"
+    ),
     "launchctl bootstrap gui/$UID",
 )
 

@@ -265,6 +265,28 @@ dropped_packages_remove() {
     done
 }
 
+# usage: rustup_prune_toolchains DAYS
+# Uninstalls each toolchain pinned to a version or a date that has run nothing
+# from its bin directory in DAYS days, judged by access time. rustup installs
+# such a toolchain whenever a rust-toolchain.toml names it, and again after
+# this removes it. The channel toolchains update in place, and a custom one
+# cannot be reinstalled, so those stay. The debugger wrapper scripts do not
+# count: their access time changes without the toolchain being run.
+rustup_prune_toolchains() {
+    local days=$1 home list toolchain dir recent
+    local pinned='^([0-9]+\.[0-9]+(\.[0-9]+)?(-beta(\.[0-9]+)?)?(-[0-9]{4}-[0-9]{2}-[0-9]{2})?|(stable|beta|nightly)-[0-9]{4}-[0-9]{2}-[0-9]{2})(-|$)'
+    home=$(rustup show home) || return 1
+    list=$(rustup toolchain list --quiet) || return 1
+    for toolchain in $list; do
+        [[ $toolchain =~ $pinned ]] || continue
+        dir=$home/toolchains/$toolchain
+        [[ ! -L $dir ]] || continue
+        recent=$(find "$dir/bin" -type f ! -name 'rust-gdb*' ! -name rust-lldb -atime "-$days") || return 1
+        [[ -z $recent ]] || continue
+        rustup toolchain uninstall "$toolchain" || return 1
+    done
+}
+
 # The directory that Oh My Zsh's generated completions live in, as .zshrc
 # computes it.
 completion_dir() {

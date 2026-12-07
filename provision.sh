@@ -264,6 +264,11 @@ uv cache prune
 
 go clean -modcache
 
+if modules_has "$modules_selection" dev; then
+    rustup_prune_toolchains 30
+    bun pm cache rm
+fi
+
 if [[ $os == macos ]]; then
     # On Linux, /var/run/docker.sock can exist without the user being able to
     # use it, which bin/docker-prune's socket check cannot tell.

@@ -15,6 +15,7 @@
 # The version ordering is npm's own semver, found through the host's real npm.
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -1162,3 +1163,143 @@ def test_the_directory_follows_zsh_cache_dir_then_xdg_then_home(
     assert directory(without_xdg) == f"{home}/.cache/oh-my-zsh/completions"
     explicit = {**completions.env, "ZSH_CACHE_DIR": "/somewhere"}
     assert directory(explicit) == "/somewhere/completions"
+
+
+FAKE_RUSTUP = """#!/bin/sh
+case "$*" in
+"show home") echo "$FAKE_RUSTUP_HOME" ;;
+"toolchain list --quiet")
+    [ -z "${FAKE_RUSTUP_LIST_FAILS-}" ] && ls "$FAKE_RUSTUP_HOME/toolchains" ;;
+"toolchain uninstall "*)
+    printf '%s\\n' "$3" >> "$FAKE_RUSTUP_HOME/uninstalls"
+    [ -z "${FAKE_RUSTUP_UNINSTALL_FAILS-}" ] ;;
+*) exit 64 ;;
+esac
+"""
+
+HOST = "aarch64-apple-darwin"
+
+
+@final
+class Rustup:
+    def __init__(self, tmp_path: Path) -> None:
+        self.home = tmp_path / "rustup"
+        self.toolchains = self.home / "toolchains"
+        self.toolchains.mkdir(parents=True)
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+        rustup = bin_dir / "rustup"
+        _ = rustup.write_text(FAKE_RUSTUP)
+        rustup.chmod(0o755)
+        self.env = {
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "FAKE_RUSTUP_HOME": str(self.home),
+        }
+
+    def install(self, name: str, *, days_idle: float, **binaries: float) -> None:
+        bin_dir = self.toolchains / name / "bin"
+        bin_dir.mkdir(parents=True)
+        for binary in ("cargo", "rustc", *binaries):
+            path = bin_dir / binary
+            _ = path.write_text("")
+            accessed = datetime.now(UTC) - timedelta(
+                days=binaries.get(binary, days_idle)
+            )
+            os.utime(path, (accessed.timestamp(), accessed.timestamp()))
+
+    def prune(self, days: int = 30) -> subprocess.CompletedProcess[str]:
+        return bash(self.env, "rustup_prune_toolchains", str(days))
+
+    @property
+    def uninstalls(self) -> list[str]:
+        log = self.home / "uninstalls"
+        return log.read_text().splitlines() if log.exists() else []
+
+
+@pytest.fixture
+def rustup(tmp_path: Path) -> Rustup:
+    return Rustup(tmp_path)
+
+
+def test_idle_pinned_toolchains_are_uninstalled(rustup: Rustup) -> None:
+    pinned = [
+        f"1.99-{HOST}",
+        f"1.99.1-{HOST}",
+        f"1.100.0-beta.2-{HOST}",
+        f"1.100.0-2026-10-01-{HOST}",
+        f"nightly-2026-04-12-{HOST}",
+        f"beta-2026-04-12-{HOST}",
+        f"stable-2026-04-12-{HOST}",
+        "1.99.1",
+        "nightly-2026-04-12",
+    ]
+    for name in pinned:
+        rustup.install(name, days_idle=31)
+    result = rustup.prune()
+    assert result.returncode == 0, result.stderr
+    assert sorted(rustup.uninstalls) == sorted(pinned)
+
+
+def test_a_pinned_toolchain_run_recently_stays(rustup: Rustup) -> None:
+    rustup.install(f"1.99.1-{HOST}", days_idle=29)
+    rustup.install(f"1.96.0-{HOST}", days_idle=31)
+    assert rustup.prune().returncode == 0
+    assert rustup.uninstalls == [f"1.96.0-{HOST}"]
+
+
+def test_any_recently_run_binary_keeps_a_toolchain(rustup: Rustup) -> None:
+    rustup.install(f"1.99.1-{HOST}", days_idle=90, rustfmt=1)
+    assert rustup.prune().returncode == 0
+    assert rustup.uninstalls == []
+
+
+def test_the_debugger_wrapper_scripts_do_not_keep_a_toolchain(rustup: Rustup) -> None:
+    rustup.install(
+        f"1.99.1-{HOST}",
+        days_idle=90,
+        **{"rust-gdb": 1, "rust-gdbgui": 1, "rust-lldb": 1},
+    )
+    assert rustup.prune().returncode == 0
+    assert rustup.uninstalls == [f"1.99.1-{HOST}"]
+
+
+def test_the_idle_threshold_is_the_argument(rustup: Rustup) -> None:
+    rustup.install(f"1.99.1-{HOST}", days_idle=8)
+    assert rustup.prune(10).returncode == 0
+    assert rustup.uninstalls == []
+    assert rustup.prune(7).returncode == 0
+    assert rustup.uninstalls == [f"1.99.1-{HOST}"]
+
+
+def test_channel_and_custom_toolchains_stay(rustup: Rustup, tmp_path: Path) -> None:
+    for name in (f"stable-{HOST}", f"beta-{HOST}", f"nightly-{HOST}", "esp"):
+        rustup.install(name, days_idle=365)
+    build = tmp_path / "build"
+    (build / "bin").mkdir(parents=True)
+    (rustup.toolchains / f"1.99.1-{HOST}").symlink_to(build)
+    assert rustup.prune().returncode == 0
+    assert rustup.uninstalls == []
+
+
+def test_no_toolchains_uninstalls_nothing(rustup: Rustup) -> None:
+    assert rustup.prune().returncode == 0
+    assert rustup.uninstalls == []
+
+
+def test_a_failed_toolchain_list_fails(rustup: Rustup) -> None:
+    rustup.install(f"1.99.1-{HOST}", days_idle=31)
+    rustup.env["FAKE_RUSTUP_LIST_FAILS"] = "1"
+    assert rustup.prune().returncode != 0
+    assert rustup.uninstalls == []
+
+
+def test_a_failed_uninstall_fails(rustup: Rustup) -> None:
+    rustup.install(f"1.99.1-{HOST}", days_idle=31)
+    rustup.env["FAKE_RUSTUP_UNINSTALL_FAILS"] = "1"
+    assert rustup.prune().returncode != 0
+
+
+def test_a_toolchain_without_a_bin_directory_fails(rustup: Rustup) -> None:
+    (rustup.toolchains / f"1.99.1-{HOST}").mkdir()
+    assert rustup.prune().returncode != 0
+    assert rustup.uninstalls == []

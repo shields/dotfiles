@@ -371,6 +371,11 @@ separately and exclude Chrome. The macOS Brewfile installs
 service and restart it on upgrades. The dev Brewfile installs ghist and freshl
 from the same tap, which builds them from source with Homebrew's Rust.
 
+With `dev`, provisioning also uninstalls each rustup toolchain pinned to a
+version or a date, as a project's `rust-toolchain.toml` names one, that nothing
+has run in 30 days, and clears bun's package cache. rustup installs a toolchain
+again when a project's `rust-toolchain.toml` next calls for it.
+
 # Persistent Linux box
 
 A Linux machine that you reach over SSH gets the same shell, git, Emacs (in the

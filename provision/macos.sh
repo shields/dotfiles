@@ -316,6 +316,9 @@ macos_emacs_app() {
 macos_finish() {
     # Download data for cupertino MCP
     cupertino setup --keep-existing
+    # cupertino backs up its databases before each upgrade and never removes the
+    # backups. A backup's change time is when it was made.
+    find "$HOME/.cupertino" -maxdepth 1 -type f -name '*.backup-*' -ctime +7 -delete
 
     # Have python3 access ~/Downloads to prompt a TCC authorization, allowing
     # clean_downloads.py to work.

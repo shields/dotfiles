@@ -123,7 +123,9 @@ lists, so for each such type it calls `npm_remove_global`, `cargo_remove_global`
 or `go_remove_global` on the dropped modules' packages.
 `completion_install` writes the zsh completion of cf into
 `$ZSH_CACHE_DIR/completions` (the directory `.zshrc` puts on `fpath`), so no
-tool runs at shell startup to generate it.
+tool runs at shell startup to generate it. `rustup_prune_toolchains` uninstalls
+the toolchains pinned to a version or a date whose `bin` files, except the
+debugger wrappers, nothing has accessed in the given number of days.
 Each returns nonzero on any failure; call them where `set -e` applies, not as
 an `if` or `||` condition, so a failure stops provisioning.
 
