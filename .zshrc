@@ -471,7 +471,10 @@ _startup_overrides() {
         local launcher=$1 extra=$2 tmpdir exit_code
         local -a nonempty
         shift 2
-        tmpdir=$(mktemp -d "${${TMPDIR:-/tmp}%/}/claude.XXXXXX") || return 1
+        # Debian's /tmp is a tmpfs in RAM, which agents' builds and scratch files
+        # fill; /var/tmp is on disk, and systemd-tmpfiles ages out what a session
+        # leaves there.
+        tmpdir=$(mktemp -d "${${TMPDIR:-/var/tmp}%/}/claude.XXXXXX") || return 1
         # A throwaway environment's managed settings choose the permission mode
         # and turn the sandbox off, and the flags below would override them.
         if [[ "$OSTYPE" == linux* && -e "${DOTFILES_THROWAWAY_MARKER:-/etc/cog-throwaway}" ]]; then

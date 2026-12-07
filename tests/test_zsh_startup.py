@@ -1139,6 +1139,24 @@ def test_claude_sessions_leave_no_unused_tmpdir(
     assert list((shell.home / "scratch").iterdir()) == []
 
 
+@pytest.mark.parametrize("tmpdir_setting", [None, ""])
+def test_without_tmpdir_a_claude_session_uses_var_tmp(
+    shell: Shell, tmpdir_setting: str | None
+) -> None:
+    stub_claude(shell, LINUX, marker=False)
+    if tmpdir_setting is None:
+        del shell.env["TMPDIR"]
+    else:
+        shell.env["TMPDIR"] = tmpdir_setting
+    _ = shell.run_command("c -p hi")
+    tmpdir = Path((shell.home / "claude-tmpdir").read_text())
+    assert tmpdir.parent == Path("/var/tmp")  # noqa: S108 -- the place under test
+    assert tmpdir.name.startswith("claude.")
+    left_behind = tmpdir.exists()
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    assert not left_behind
+
+
 def test_a_claude_session_keeps_the_tmpdir_it_wrote_in(shell: Shell) -> None:
     stub_claude(shell, LINUX, marker=False)
     shell.env["CLAUDE_STUB_WRITES"] = "1"
