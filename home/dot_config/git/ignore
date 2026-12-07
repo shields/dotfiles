@@ -24,3 +24,5 @@ CLAUDE.local.md
 .playwright-mcp/
 
 **/.claude/.cc-writes/
+
+**/.claude/settings.local.json
