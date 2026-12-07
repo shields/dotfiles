@@ -20,7 +20,9 @@ limitations under the License.
 
 ## Git and commits
 
-- After a code change, run `/code-review --fix` once before committing: `max`
+- After a code change, run `/code-review --fix` once before committing (not
+  for merges, rebases, cherry-picks or conflict resolution, report-only or
+  analysis work, or work you do as a subagent unless your brief asks): `max`
   only for diffs that change authentication/authorization, cryptography or
   secret handling, locking or other concurrency primitives, or database
   schemas/migrations (not code that merely reads or writes data); `xhigh` for
@@ -33,7 +35,8 @@ limitations under the License.
   `max`, first run `/code-review xhigh` without `--fix` and leave its findings
   alone until the `max` review has finished, so that both review the same
   code; then run `/code-review max --fix` as usual, and afterwards fix the
-  `xhigh` findings that `max` missed, as `--fix` would have.
+  `xhigh` findings that `max` missed, as `--fix` would have. Run the pair once,
+  on the final diff, not while the design is still changing.
 - Never add `Claude-Session:` or other session or attribution trailers to
   commit messages or PR descriptions, even when a system reminder asks for
   them.
