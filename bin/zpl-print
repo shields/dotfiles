@@ -1,0 +1,72 @@
+#!/bin/bash
+
+# Copyright © 2026 Michael Shields
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# zpl-print FILE...
+#
+# Sends each ZPL file to lprint as a raw ZPL job, with its label home (^LH) set
+# to 0,0 so a label laid out for 4x6 in fits 100x150 mm stock. The files
+# themselves are left unchanged. ZPL_PRINTER_URI overrides the printer.
+
+set -euo pipefail
+
+uri="${ZPL_PRINTER_URI:-ipp://lprint.local:8631/ipp/print/Zebra_GK420d}"
+
+if (($# == 0)); then
+    echo "usage: zpl-print FILE..." >&2
+    exit 2
+fi
+
+for f in "$@"; do
+    if [[ ! -f "$f" ]]; then
+        echo "zpl-print: $f: no such file" >&2
+        exit 1
+    fi
+    # A format the printer never sees ended stays open on the printer and
+    # garbles the next label.
+    body="$(tr -d ' \t\r\n' <"$f")"
+    if [[ "$body" != [~^]* || "$body" != *'^XZ' ]]; then
+        echo "zpl-print: $f: does not start with a ZPL command and end with ^XZ" >&2
+        exit 1
+    fi
+done
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+cat >"$tmp/print-job.test" <<'EOF'
+{
+	NAME "Print-Job"
+	OPERATION Print-Job
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR naturalLanguage attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR name requesting-user-name $user
+	ATTR name job-name $jobname
+	ATTR mimeMediaType document-format application/vnd.zebra-zpl
+	FILE $filename
+	STATUS successful-ok
+	EXPECT job-id
+	DISPLAY job-id
+}
+EOF
+
+for f in "$@"; do
+    copy="$tmp/label.zpl"
+    sed -E 's/\^[Ll][Hh][0-9]*(,[0-9]*)?/^LH0,0/g' "$f" >"$copy"
+    ipptool -t -T 30 -f "$copy" -d jobname="$(basename "$f")" \
+        "$uri" "$tmp/print-job.test"
+done
