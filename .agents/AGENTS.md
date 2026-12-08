@@ -43,6 +43,14 @@ change happened, which rules out more than "previously" and "no longer":
 All of that belongs in the commit message. Exception: warn against
 reintroducing a bug when it's likely to come back without the warning.
 
+All prose—comments, docstrings, docs, commit messages and PR descriptions—is for
+a reader who has only what is on the page: put the point first, call each thing
+by a name that reader can find in the code or docs, not a label coined during
+the work, and cut words that carry nothing. Clear comes before short: keep
+whole sentences and every fact that reader needs. Docstrings and docs describe
+the present, as comments do; what changed belongs in the commit message or PR
+description.
+
 ## Dependencies
 
 - If a dependency change is refused, don't work around it—stop and report.
@@ -123,11 +131,13 @@ and travel with the code.
   match the existing history.
 - No `Validation:` line or other test-run report in a commit message; the
   message says what changed and why.
-- Before committing, list the comment lines the diff adds (e.g.
-  `git diff -U0 | grep -E '^\+\s*(//|#)'`) and hold each to the comment rule
-  above: out of context they show what reads as reasonable inline. Do this
-  yourself on a subagent's work; its comments are written for the diff's
-  reviewer.
+- As the last step before committing, after any code review's fixes, list the
+  comment lines the diff adds (e.g.
+  `git diff -U0 | grep -E '^\+\s*(//|/\*|#|;+ |-- |<!--)'`) and hold each to
+  the comment rules above: out of context they show what reads as reasonable
+  inline. Hold the docstrings and docs the diff adds or changes, and the commit
+  message, to the prose rule above too. Do both yourself on a subagent's work;
+  its comments and docs are written for the diff's reviewer.
 
 ## Web access
 
