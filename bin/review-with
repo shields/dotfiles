@@ -14,44 +14,65 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# fable-review LEVEL [ARG...]
+# review-with MODEL LEVEL [ARG...]
 #
-# Runs `/code-review LEVEL ARG...` on Fable in a new headless Claude Code
-# session in the current directory, and prints the review. /code-review runs on
-# the model that CLAUDE_CODE_SUBAGENT_MODEL names, whichever model invokes it,
-# so a session whose subagents run on another model starts this instead. The
-# new session does not see the calling conversation: pass any context the
-# review needs as arguments, with no word that starts with `--` in it, since
-# /code-review takes such a word for one of its flags. Exits 1, with nothing on
-# stdout, unless the review succeeded on Fable and printed text, and 2 if the
-# arguments or the environment rule out starting it. Tool calls the review
-# session was denied are listed on stderr: a review often has one denied and
-# still finishes, and its text says what it could not check.
+# Runs `/code-review LEVEL ARG...` on MODEL (fable, opus or sonnet) in a new
+# headless Claude Code session in the current directory, and prints the review.
+# /code-review runs on the model that CLAUDE_CODE_SUBAGENT_MODEL names, whichever
+# model invokes it, so a session whose subagents run on another model starts
+# this instead. The new session does not see the calling conversation: pass any
+# context the review needs as arguments, with no word that starts with `--` in
+# it, since /code-review takes such a word for one of its flags.
+#
+# Exits 1, with nothing on stdout, unless the review succeeded on MODEL, with no
+# other model but Haiku, and printed text; 2 if the arguments or the environment
+# rule out starting it; and 3 if ANTHROPIC_BASE_URL names another provider and
+# the session forces its subagents onto that provider's model, which its own
+# /code-review then uses. Tool calls the review session was denied are listed on
+# stderr: a review often has one denied and still finishes, and its text says
+# what it could not check.
 
 set -euo pipefail
 
-if (($# == 0)); then
-    echo "usage: fable-review LEVEL [ARG...]" >&2
+if (($# < 2)); then
+    echo "usage: review-with MODEL LEVEL [ARG...]" >&2
     exit 2
 fi
-case "$1" in
-low | medium | high | xhigh | max) ;;
+model=$1
+shift
+case "$model" in
+fable | opus | sonnet) ;;
 *)
-    echo "fable-review: the first argument must be a level (low, medium, high, xhigh or max), not $1" >&2
+    echo "review-with: the model must be fable, opus or sonnet, not $model" >&2
     exit 2
     ;;
 esac
+case "$1" in
+low | medium | high | xhigh | max) ;;
+*)
+    echo "review-with: the level must be low, medium, high, xhigh or max, not $1" >&2
+    exit 2
+    ;;
+esac
+base_url=${ANTHROPIC_BASE_URL:-}
+# A session such as cg's reaches another provider and forces its subagents, and
+# so /code-review, onto that provider's model. Where its sandbox keeps that
+# provider's key from its commands, a new session here would send the machine's
+# own Anthropic login to that provider.
+if [[ -n $base_url && $base_url != https://api.anthropic.com && $base_url != https://api.anthropic.com/* ]]; then
+    if [[ ${CLAUDE_CODE_SUBAGENT_MODEL_FORCE:-} == 1 ]]; then
+        echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use: run /code-review $* in this session instead" >&2
+        exit 3
+    fi
+    echo "review-with: ANTHROPIC_BASE_URL names another host, and a new claude session would send its credentials there" >&2
+    exit 2
+fi
 if ! command -v jq >/dev/null; then
-    echo "fable-review: jq is not installed" >&2
+    echo "review-with: jq is not installed" >&2
     exit 2
 fi
 if [[ -z ${HOME:-} ]]; then
-    echo "fable-review: HOME is not set" >&2
-    exit 2
-fi
-base_url=${ANTHROPIC_BASE_URL:-}
-if [[ -n $base_url && $base_url != https://api.anthropic.com && $base_url != https://api.anthropic.com/* ]]; then
-    echo "fable-review: ANTHROPIC_BASE_URL names another host, and a new claude session would send its credentials there" >&2
+    echo "review-with: HOME is not set" >&2
     exit 2
 fi
 
@@ -85,7 +106,7 @@ trap 'exit 143' TERM
 # because bash runs a trap only after a foreground command ends, and a signal to
 # this script has to stop claude at once.
 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude -p --model opus \
-    --settings '{"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"fable"}}' \
+    --settings "{\"env\":{\"CLAUDE_CODE_SUBAGENT_MODEL\":\"$model\"}}" \
     --permission-prompts none --output-format json \
     "/code-review $*" </dev/null >"$output" &
 status=0
@@ -96,13 +117,13 @@ wait "$!" || status=$?
 # review can be in any of them, so the script prints the text of all of them.
 frames=$(jq -c 'if type == "array" then .[] else . end | select(type == "object" and .type == "result")' "$output" 2>/dev/null) || frames=
 if [[ -z $frames ]]; then
-    echo "fable-review: claude exited $status without a result message:" >&2
+    echo "review-with: claude exited $status without a result message:" >&2
     cat "$output" >&2
     exit 1
 fi
 
 fail() {
-    echo "fable-review: $1" >&2
+    echo "review-with: $1" >&2
     jq -r '(.result, .errors[]?, (select(.is_error != false) | .subtype)) | strings | select(test("\\S"))' <<<"$frames" >&2
     exit 1
 }
@@ -110,18 +131,21 @@ fail() {
 errors=$(jq -s 'map(select(.is_error != false)) | length' <<<"$frames")
 denied=$(jq -rs '[.[].permission_denials[]? | .tool_name? // "unnamed"] | unique | join(", ")' <<<"$frames")
 models=$(jq -rs '[.[].modelUsage | objects | keys[]] | unique | join(", ")' <<<"$frames")
+# Claude Code calls Haiku for small tasks of its own, and the usage leaves out
+# the calls that start the review, so every other model is the review's.
+others=$(jq -rs --arg m "$model" '[.[].modelUsage | objects | keys[] | select(contains($m) or contains("haiku") | not)] | unique | join(", ")' <<<"$frames")
 review=$(jq -rs 'map(.result | select(type == "string" and test("\\S"))) | join("\n\n")' <<<"$frames")
 
 if ((status != 0 || errors != 0)); then
     fail "the review failed (claude exited $status)"
 fi
-if [[ $models != *fable* ]]; then
-    fail "the review did not run on Fable; models used: ${models:-none}"
+if [[ $models != *"$model"* || -n $others ]]; then
+    fail "the review did not run on $model; models used: ${models:-none}"
 fi
 if [[ -z $review ]]; then
     fail "the review has no text"
 fi
 if [[ -n $denied ]]; then
-    echo "fable-review: the review session was denied these tool calls: $denied" >&2
+    echo "review-with: the review session was denied these tool calls: $denied" >&2
 fi
 printf '%s\n' "$review"

@@ -35,10 +35,10 @@ SHELL_SOURCES = \
 	tools/stage_tree.sh \
 	bin/$$ \
 	bin/docker-prune \
-	bin/fable-review \
 	bin/ghfork \
 	bin/git-add-upstream \
 	bin/pager \
+	bin/review-with \
 	bin/ssh-keygen-keychain
 
 build:
