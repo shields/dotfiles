@@ -269,6 +269,12 @@ notices it."
 
 ;; Remove trailing whitespace on save, for edited lines only.
 (use-package ws-butler
+  ;; NonGNU ELPA keeps this package as a branch of its whole repository, which
+  ;; straight clones from Savannah too slowly for an image build to finish; the
+  ;; Emacsmirror copy follows that branch. The recipe names the branch, since
+  ;; straight would otherwise take NonGNU ELPA's.
+  :straight (ws-butler :type git :host github :repo "emacsmirror/ws-butler"
+                       :branch "master")
   :config
   (ws-butler-global-mode 1))
 
