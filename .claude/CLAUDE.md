@@ -20,23 +20,29 @@ limitations under the License.
 
 ## Git and commits
 
-- After a code change, run `/code-review --fix` once before committing (not
-  for merges, rebases, cherry-picks or conflict resolution, report-only or
-  analysis work, or work you do as a subagent unless your brief asks): `max`
-  only for diffs that change authentication/authorization, cryptography or
-  secret handling, locking or other concurrency primitives, or database
-  schemas/migrations (not code that merely reads or writes data); `xhigh` for
-  other changes to logic or behavior; `high` for small or mechanical ones
-  (constants, renames, test-only or documentation edits). After applying its
-  fixes or any later small change, look over just what changed yourself; don't
-  run `/code-review` again for the same commit, except as the experiment below
-  requires.
-- Until 2026-12-31, for a review-level experiment: when a diff qualifies for
-  `max`, first run `/code-review xhigh` without `--fix` and leave its findings
-  alone until the `max` review has finished, so that both review the same
-  code; then run `/code-review max --fix` as usual, and afterwards fix the
-  `xhigh` findings that `max` missed, as `--fix` would have. Run the pair once,
-  on the final diff, not while the design is still changing.
+- After a code change, review it once before committing (not for merges,
+  rebases, cherry-picks or conflict resolution, report-only or analysis work,
+  or work you do as a subagent unless your brief asks):
+  - Run `/code-review max --fix` only for diffs that change how code handles
+    data an untrusted party controls (a guest VM, a network peer, a webhook or
+    message payload, an uploaded file), or that change authentication,
+    cryptography or secret handling.
+  - For other changes to logic or behavior, including access-control policy,
+    locking and concurrency, and database schemas and migrations, run
+    `fable-review xhigh --fix` with the Bash tool's `run_in_background`, since
+    it takes longer than a foreground command may run, and wait for it to
+    finish before you edit, test or commit anything: it applies its fixes to
+    the working tree. It reviews on Fable in a new `claude -p` session that
+    does not see this conversation, so pass any context the review needs as
+    further arguments, with no word that starts with `--`, which the review
+    reads as one of its flags. If it fails, tell the user why instead of
+    reviewing on another model.
+  - Run `/code-review high --fix` for small or mechanical changes (constants,
+    renames, test-only or documentation edits).
+
+  After applying a review's fixes or any later small change, look over just
+  what changed yourself; don't review the same commit again.
+
 - Never add `Claude-Session:` or other session or attribution trailers to
   commit messages or PR descriptions, even when a system reminder asks for
   them.

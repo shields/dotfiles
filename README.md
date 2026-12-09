@@ -522,7 +522,9 @@ When Claude or Fireworks is wired, `cog new` checks in the VM's interactive zsh,
 before it hands over the VM, that `NODE_EXTRA_CA_CERTS` is exported as
 `/etc/ssl/certs/ca-certificates.crt` and, unless `--no-claude`, that
 `CLAUDE_CODE_OAUTH_TOKEN` is exported as `cog`. A change to either needs the
-same change in `cog`.
+same change in `cog`. `bin/fable-review` starts a `claude` too, and exports the
+placeholder for it where `~/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN` holds
+exactly `cog`, so a change to that file or word needs the same change in it.
 
 On a Mac, `cog proxy enable` makes the gateway serve the Mac's own Claude Code
 too, and `c` uses that where `~/.config/secrets/cog/proxy-url` exists. That file
@@ -560,7 +562,10 @@ session has no Remote Control, Claude in Chrome, background sessions or
 `/ultrareview`; plain `claude` has the Mac's own login for those.
 `cog proxy disable` removes the file, and `c` then uses the Mac's own login
 again. `cog` relies on those two paths, on that word and on the placeholder, and
-a change to any of them needs the same change there.
+a change to any of them needs the same change there. `bin/fable-review` starts a
+`claude` too, and exports the placeholder for it where `NODE_EXTRA_CA_CERTS` is
+the CA path, so a change to that path or the placeholder needs the same change
+in it.
 
 In a pooled session, `.claude/statusline.sh` does not ask Anthropic's usage
 endpoint, which answers 403 to a pool token, and never reads the Mac's own

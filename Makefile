@@ -35,6 +35,7 @@ SHELL_SOURCES = \
 	tools/stage_tree.sh \
 	bin/$$ \
 	bin/docker-prune \
+	bin/fable-review \
 	bin/ghfork \
 	bin/git-add-upstream \
 	bin/pager \
