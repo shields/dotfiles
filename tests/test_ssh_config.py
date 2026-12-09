@@ -92,7 +92,7 @@ def test_other_hosts_get_the_defaults_and_no_locale(tmp_path: Path) -> None:
 
 def fake_gpgconf(tmp_path: Path, status: int) -> Path:
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
     gpgconf = bin_dir / "gpgconf"
     _ = gpgconf.write_text(f"#!/bin/sh\nexit {status}\n")
     gpgconf.chmod(0o755)
@@ -149,7 +149,7 @@ def test_github_uses_only_the_keychain_key_through_the_default_agent(
     assert "identityagent" not in options
     tag_local_host(tmp_path)
     for host in ("otherhost", "lan-test"):
-        options = resolved_options(tmp_path, host)
+        options = resolved_options(tmp_path, host, fake_gpgconf(tmp_path, 1))
         assert options["identitiesonly"] == ["no"]
         assert len(options["identityfile"]) > 1
 
