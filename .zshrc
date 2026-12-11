@@ -604,6 +604,25 @@ _startup_overrides() {
     fi
     alias lr='l -R'
 
+    alias lc='limactl'
+    alias lcp='limactl copy'
+    # limactl's own completion offers only local files to limactl copy, which
+    # also takes INSTANCE:PATH.
+    if whence limactl >/dev/null; then
+        _limactl_copy() {
+            local subcommand=${${words[2,CURRENT-1]:#-*}[1]}
+            if [[ $subcommand == (copy|cp) && $PREFIX != (-*|*:*) ]]; then
+                local -a instances=(${LIMA_HOME:-$HOME/.lima}/*/lima.yaml(N:h:t))
+                _alternative 'instances:instance:compadd -S : -q -a instances' 'files:file:_files'
+            else
+                # Loading limactl's completion file registers _limactl for
+                # limactl in place of this function.
+                { _limactl "$@" } always { compdef _limactl_copy limactl }
+            fi
+        }
+        compdef _limactl_copy limactl
+    fi
+
     function md {
         if [ $# -ne 1 ] || [ -z "$1" ]; then
             echo "Usage: md <directory>" >&2

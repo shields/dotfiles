@@ -1074,6 +1074,49 @@ def test_cx_completes_with_the_codex_completion(shell: Shell) -> None:
     assert shell.run_command(query) == "_codex"
 
 
+# Like the completion file that limactl generates, this registers its function
+# for limactl when zsh loads it.
+LIMACTL_COMPLETION = """#compdef limactl
+compdef _limactl limactl
+_limactl() { compadd copy shell; }
+_limactl
+"""
+
+# Until ZLE takes the terminal, the terminal driver consumes its own control
+# characters, such as ^T on a Mac. ^G is not one of them.
+COMPLETION_RECORDER = """
+_test_complete() {
+    zle complete-word
+    print -r -- "completed=$BUFFER" >> "$ZDOTDIR/events"
+    BUFFER=
+}
+zle -N _test_complete
+bindkey '^G' _test_complete
+"""
+
+
+def test_limactl_copy_completes_instance_names(shell: Shell) -> None:
+    _ = shell.env.pop("LIMA_HOME", None)
+    (shell.home / "bin").mkdir()
+    executable(shell.home / "bin/limactl", "#!/bin/sh\n")
+    shell.write("cache/oh-my-zsh/completions/_limactl", LIMACTL_COMPLETION)
+    shell.write(".lima/dev-vm/lima.yaml", "")
+    shell.write(".zshrc", ZSHRC + COMPLETION_RECORDER)
+    (shell.home / "continue").touch()
+    shell.start()
+    _ = shell.wait_for("done ")
+    # The subcommand is limactl's to complete, which loads its completion file.
+    lines = [b"limactl copy", b"lcp dev", b"limactl --debug cp dev"]
+    _ = os.write(shell.fd, b"".join(line + b"\a" for line in lines))
+    records = shell.wait_for("completed=", 3).splitlines()
+    completed = [line for line in records if line.startswith("completed=")]
+    assert completed == [
+        "completed=limactl copy ",
+        "completed=lcp dev-vm:",
+        "completed=limactl --debug cp dev-vm:",
+    ]
+
+
 def stub_codex(shell: Shell) -> None:
     stub = AGENT_STUB.format(
         name="codex",
