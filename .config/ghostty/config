@@ -39,14 +39,19 @@ bell-features = no-audio,attention
 # Terminal type
 term = xterm-256color
 
-# Colors - light theme
+# Colors - light theme.  iTerm2 reads 8-bit color values as Display P3: its
+# profile stores ANSI 1-14 and the selection color in P3, and it gives the
+# 256-color palette and 24-bit color escapes P3 values too.  display-p3 makes
+# Ghostty read the colors here and from programs the same way.
+window-colorspace = display-p3
 background = ffffff
 foreground = 000000
 
 # bold-color: leave unset to not brighten colored bold text
 
-# Cursor colors
-cursor-color = 8b1a1a
+# Cursor colors.  iTerm2's cursor color is sRGB #8b1a1a, which is 802520 in
+# Display P3.
+cursor-color = 802520
 cursor-text = ffffff
 
 # Selection colors
@@ -55,10 +60,12 @@ selection-foreground = 000000
 
 # Minimum contrast (WCAG 1-21 scale): text below it is replaced with black or
 # white.  Low enough to keep #949494 (3.03 on white), the color of the no-break
-# space marker in Vim and Emacs, and above 2.93 so that xterm colors 140 and 205
-# (under 3 on white) are replaced like the other low-contrast colors.  iTerm2's
-# 0.2018 is a difference in gamma-encoded brightness, not a WCAG ratio; for gray
-# on white it is about 1.6.
+# space marker in Vim and Emacs, and above 2.944, the ratio of xterm color 34,
+# the closest of the 256 colors below it.  Herdr's minimum_contrast uses the
+# same ratio, computed the same way, so it replaces the same colors, except
+# that it computes the ratio of an ANSI color from the sRGB value in its theme.
+# iTerm2's 0.2018 is a difference in gamma-encoded brightness, not a WCAG ratio;
+# for gray on white it is about 1.6.
 minimum-contrast = 2.95
 
 # ANSI colors (palette 0-15)

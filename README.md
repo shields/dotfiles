@@ -144,6 +144,33 @@ waits for a touch. If the YubiKey is not plugged in, ssh reports
 `Load key "~/.ssh/yubikey.pub": invalid format`, because gpg-agent offers no
 matching key and ssh then tries the public key file as a private key.
 
+# Terminal look
+
+Ghostty (`.config/ghostty/config`) and Herdr (`.config/herdr-app/`) use the
+font and colors of the iTerm2 profile in `.iTerm2/com.googlecode.iterm2.plist`:
+CommitMonoShields Nerd Font at 12 points, black on white, and the same 16 ANSI
+colors. iTerm2 reads 8-bit color values as Display P3, and Ghostty does too
+with `window-colorspace = display-p3`. Herdr draws only sRGB, so its theme,
+`.config/herdr-app/themes/shields.json`, holds Ghostty's colors converted to
+sRGB; all twelve chromatic ANSI colors lie outside sRGB and lose some
+saturation. Generate it after changing Ghostty's colors:
+
+```sh
+bun run tools/herdr-theme.ts > .config/herdr-app/themes/shields.json
+```
+
+`tests/test_terminal_look.py` checks that Ghostty's colors are the iTerm2
+profile's, that the Herdr theme is up to date, and that Herdr's font and
+minimum contrast are Ghostty's. Herdr has no setting for the colors of the text
+under the cursor or in a selection: the cursor's text is the background color,
+white as in the other two, and selected text keeps its own color where iTerm2
+and Ghostty draw it black. Herdr takes the theme and font from `settings.json`
+only where its layout sets none: the main layout sets neither, and the
+Terminals and Herdr 98 layouts set their own theme and font size. A theme
+chosen in Herdr's theme picker overrides both the layout's and the one in
+`settings.json`. Herdr rewrites `settings.json` when its Settings window
+changes something, and provisioning replaces that file with the repository's.
+
 # Whitespace display
 
 Emacs and Vim wrap long lines without inserting newlines. Display markers use
@@ -152,9 +179,10 @@ contents, except that a no-break space that is not trailing is gray (`#949494`)
 with no background of its own. That is the lightest gray with 3:1 contrast
 against white, the background in Vim and graphical Emacs. Terminal Emacs uses
 the terminal's own background and foreground, which are white and black in
-Ghostty and iTerm2, and assumes that background is white, so the gray keeps its
-3:1 contrast there too. Ghostty's `minimum-contrast = 2.95` then keeps the gray
-in Vim and terminal Emacs instead of replacing it with black. CommitMonoShields
+Ghostty, Herdr and iTerm2, and assumes that background is white, so the gray
+keeps its 3:1 contrast there too. Ghostty's `minimum-contrast = 2.95` and
+Herdr's `minimum_contrast` of the same value then keep the gray in Vim and
+terminal Emacs instead of replacing it with black. CommitMonoShields
 Nerd Font contains all four glyphs, two of which its build adds (see
 `commit-mono/README.md`); iTerm2 uses the same font as graphical Emacs.
 

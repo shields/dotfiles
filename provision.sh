@@ -100,6 +100,7 @@ linux)
         ':(exclude).iTerm2/com.googlecode.iterm2.plist'
         ':(exclude).config/karabiner'
         ':(exclude).config/ghostty'
+        ':(exclude).config/herdr-app'
         ':(exclude).config/alacritty'
         ':(exclude).config/emacs-plus'
         ':(exclude).gnupg/gpg-agent.conf'

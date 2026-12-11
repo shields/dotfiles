@@ -79,6 +79,7 @@ LINUX_EXCLUDES = (
     ".iTerm2/com.googlecode.iterm2.plist",
     ".config/karabiner",
     ".config/ghostty",
+    ".config/herdr-app",
     ".config/alacritty",
     ".config/emacs-plus",
     ".gnupg/gpg-agent.conf",
@@ -235,6 +236,7 @@ def selected(path: str, os_name: str) -> bool:
             (
                 ".config/karabiner/",
                 ".config/ghostty/",
+                ".config/herdr-app/",
                 ".config/alacritty/",
                 ".config/emacs-plus/",
                 ".agents/skills/transcribe/",
@@ -443,6 +445,7 @@ SCRATCH_FILES = {
     ".config/repomix/repomix.config.json": "",
     ".config/karabiner/karabiner.json": "",
     ".config/ghostty/config": "",
+    ".config/herdr-app/settings.json": "",
     ".config/alacritty/alacritty.toml": "",
     ".config/emacs-plus/build.yml": "",
     ".gnupg/gpg-agent.conf": "",
