@@ -1095,12 +1095,19 @@ bindkey '^G' _test_complete
 """
 
 
-def test_limactl_copy_completes_instance_names(shell: Shell) -> None:
-    _ = shell.env.pop("LIMA_HOME", None)
+LIMACTL_RUNNING_FORMAT = '{{if eq .Status "Running"}}{{.Name}}{{end}}'
+
+# limactl list prints an empty line for each instance that the format skips.
+LIMACTL_STUB = f"""#!/bin/sh
+[ "$*" = 'list --format {LIMACTL_RUNNING_FORMAT}' ] || exit 1
+printf '\\ndev-vm\\n'
+"""
+
+
+def test_limactl_copy_completes_running_instance_names(shell: Shell) -> None:
     (shell.home / "bin").mkdir()
-    executable(shell.home / "bin/limactl", "#!/bin/sh\n")
+    executable(shell.home / "bin/limactl", LIMACTL_STUB)
     shell.write("cache/oh-my-zsh/completions/_limactl", LIMACTL_COMPLETION)
-    shell.write(".lima/dev-vm/lima.yaml", "")
     shell.write(".zshrc", ZSHRC + COMPLETION_RECORDER)
     (shell.home / "continue").touch()
     shell.start()

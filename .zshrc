@@ -607,12 +607,18 @@ _startup_overrides() {
     alias lc='limactl'
     alias lcp='limactl copy'
     # limactl's own completion offers only local files to limactl copy, which
-    # also takes INSTANCE:PATH.
+    # also takes INSTANCE:PATH of a running instance. Lima decides which are
+    # running from driver state and pid files, so the names come from limactl
+    # list.
     if whence limactl >/dev/null; then
         _limactl_copy() {
             local subcommand=${${words[2,CURRENT-1]:#-*}[1]}
             if [[ $subcommand == (copy|cp) && $PREFIX != (-*|*:*) ]]; then
-                local -a instances=(${LIMA_HOME:-$HOME/.lima}/*/lima.yaml(N:h:t))
+                local listing
+                # With no instances, limactl list warns on stderr, which would
+                # land in the command line.
+                listing=$(limactl list --format '{{if eq .Status "Running"}}{{.Name}}{{end}}' 2>/dev/null) || return
+                local -a instances=(${(f)listing})
                 _alternative 'instances:instance:compadd -S : -q -a instances' 'files:file:_files'
             else
                 # Loading limactl's completion file registers _limactl for
