@@ -675,19 +675,28 @@ pool account. The script then fetches
 `--cacert ~/.local/state/cog/ca.pem` on a Mac (the system bundle already trusts
 the CA on Linux), and caches the outcome, a failure too, for 30 seconds in
 `pool.json` beside the usage cache. In place of the five-hour, week and Fable
-segments it shows one segment for each account in the gateway's order: the part
-of its name before the first `-` (the whole name when those are not unique),
-bold for the account that the session's next request would use. An account that
-the gateway has stopped using shows why and for how long: `out 62h` (or `42m`)
-when its limit rejected a request, `401 9m` when its token was refused. Any
-other shows the remaining percent and time of the five-hour window (`87% 4:12`)
-and the remaining percents of the week and the Fable window followed by the
-week's time (`69% F.94% 141h`), for those buckets that have not expired, or `??`
-when none is known. Times are taken from the answer's own clock. Since the gateway keeps a VM
-on one account until it nears a limit, the pace is the pool's: the current
-account's percent for a window is bold when, at the pool's use-weighted rate,
-what remains in its accounts runs out before any of them resets that window. An
-account held for a refused token counts as none, and its reset with it. One held
+segments it shows one segment for the whole pool, followed by one for each
+account that the gateway has stopped using. For each window, the pool's segment
+sums the remaining percents of the accounts that can serve before the first
+reset of that window in any of them, by the rules for bold below: an account
+held for a refused token never counts, and one held at its limit counts only
+when its hold ends before that reset and that end is not the gateway's
+stand-in. One with no reading of the window counts as unused, even when it has
+no access to Fable. The five-hour sum is followed by the time left until each
+five-hour reset, and the week's and Fable's sums by the hours left in each
+week, soonest first, of every account not held for a refused token. Three
+accounts, one of them with no five-hour reading, can show
+`287% 2:30/4:12 142% F.204% 37/124/166h`. Only buckets that have not expired
+count, and a reading that the gateway gave no reset adds no time. A window
+appears only when an account not held for a refused token has a reading of it. With no window to
+show, the pool's segment is `??`, or is left out when every account is held.
+The held accounts' segments come in the order that the accounts come back, and
+each says why and for how long: `out 62h` (or `42m`) when its limit rejected a
+request, `401 9m` when its token was refused. Times are taken from the answer's
+own clock.
+A window's sum is bold when, at the pool's use-weighted rate, what remains in its
+accounts runs out before any of them resets that window. An account held for a
+refused token counts as none, and its reset with it. One held
 at its limit offers nothing until its hold ends, and its reset frees nothing
 before then; when the hold's end is only the gateway's stand-in, it offers
 nothing and has no reset. Any other account with no reading counts as unused,

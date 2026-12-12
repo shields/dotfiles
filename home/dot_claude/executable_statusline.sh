@@ -208,10 +208,10 @@ pooled_session() {
     [[ $token == cog ]]
 }
 
-# The gateway's answer comes from another machine, and its account names reach
-# the terminal, so an answer with any name outside cog's account-name pattern is
-# rejected whole. The pattern ends with \z because $ also matches before a final
-# newline.
+# The gateway's answer comes from another machine, so an answer whose fields do
+# not have the types that cog's contract gives them, or that has an account whose
+# name is outside cog's account-name pattern, is rejected whole. The pattern ends
+# with \z because $ also matches before a final newline.
 pool_defs='
 def name_ok: type == "string" and test("\\A[a-z0-9][a-z0-9-]{0,31}\\z");
 def ms: type == "number" and . >= 0 and . <= 4e12;
@@ -240,19 +240,18 @@ def valid:
                     and (.expires | ms))))
     );
 '
-# The gateway keeps a VM on one account until it nears a limit, so the current
-# account's figure for a window is bold when the pool, not that account, runs
-# dry before the first reset of that window in any account, at the pool's
-# use-weighted rate. With u an account's use in percent, e the time elapsed in
-# its window and W the window's length, the rate is (Σu)²/Σ(u·e) per unit of
-# time. No remainder expires before the first reset, so the order in which the
-# gateway uses the accounts does not matter. Amounts are scaled by Σ(u·e) to
-# keep the arithmetic in integers, which keeps the boundaries exact. An account
-# held for a refused token may never serve again, so it is no capacity and its
-# reset is none. One held at its limit offers nothing until its hold ends, or at
-# all when the gateway estimated the hold's end, and its reset counts from the
-# hold's end. A reset the gateway did not give is none either. With no reset
-# known the horizon is W, by which every window resets.
+# A window's total counts only what can serve before the first reset of that
+# window in any account, and is bold when the pool runs dry before then, at the
+# pool's use-weighted rate. With u an account's use in percent, e the time
+# elapsed in its window and W the window's length, the rate is (Σu)²/Σ(u·e) per
+# unit of time. No remainder expires before the first reset, so the order in
+# which the gateway uses the accounts does not matter. Amounts are scaled by
+# Σ(u·e) to keep the arithmetic in integers, which keeps the boundaries exact.
+# An account held for a refused token may never serve again, so it is no
+# capacity and its reset is none. One held at its limit offers nothing until its
+# hold ends, or at all when the gateway estimated the hold's end, and its reset
+# counts from the hold's end. A reset the gateway did not give is none either.
+# With no reset known the horizon is W, by which every window resets.
 # shellcheck disable=SC2016 # jq variables, not shell
 pool_render='
 def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;
@@ -262,68 +261,61 @@ def two: if . < 10 then "0\(.)" else "\(.)" end;
 select(valid)
 | if .state == "unusable" then "pool unusable" else
     .now as $now
-    | .current as $current
-    | (.accounts | map(.name | split("-")[0])) as $shorts
-    | ($shorts | length == (unique | length)) as $unique
     | def left($exp; $win): ((($exp - $now) / 1000) | floor | clamp(0; $win));
       def used: (. * 100) | round | clamp(0; 100);
       (.accounts | map(select(.heldUntil != null and .heldUntil > $now
           and .hold == "refused" | not))) as $serving
-      | def ahead($b; $win):
+      | def window($b; $win):
           [$serving[]
            | (if .heldUntil == null or .heldUntil <= $now then 0
               elif .holdEstimated == true then $win
               else left(.heldUntil; $win) end) as $h
            | ([.buckets[] | select(.bucket == $b and .expires > $now)]
               | .[0]) as $r
-           | if $r == null then {u: 0, ue: 0, a: $h, c: 100, reset: null}
+           | if $r == null then
+                 {read: false, u: 0, ue: 0, a: $h, c: 100, x: null, reset: null}
              else
                  ($r.utilization | used) as $u
                  | left($r.expires; $win) as $x
-                 | {u: $u, ue: ($u * ($win - $x)), a: $h, c: (100 - $u),
+                 | {read: true, u: $u, ue: ($u * ($win - $x)), a: $h, c: (100 - $u),
+                    x: (if $r.estimated then null else $x end),
                     reset: (if $r.estimated then null else ([$x, $h] | max) end)}
              end] as $items
           | ([$items[].reset | values] | min // $win) as $end
           | ($items | map(.u) | add // 0) as $su
           | ($items | map(.ue) | add // 0) as $d
-          | [$items[].a | select(. < $end)] + [$end]
-          | any(.[]; . as $t
-                | $su * $su * $t > $d * ([$items[] | select(.a < $t) | .c] | add // 0));
-        {"5h": ahead("5h"; 18000), "7d": ahead("7d"; 604800),
-         "7d_oi": ahead("7d_oi"; 604800)} as $ahead
-      | def remaining($util; $b; $cur):
-          ($util | used) as $used
-          | (if $cur and $ahead[$b] then bold else "" end) as $style
-          | "\($style)\(100 - $used)%\(if $style == "" then "" else nobold end)";
-      [ .accounts[] as $a
-        | ($a.name == $current) as $cur
-        | (if $unique then ($a.name | split("-")[0]) else $a.name end) as $label
-        | (if $cur then "\(bold)\($label)\(nobold)" else $label end) as $name
-        | (if $a.heldUntil != null and $a.heldUntil > $now then
-              ((($a.heldUntil - $now) / 1000) | floor) as $s
-              | "\(if $a.hold == "refused" then "401" else "out" end) \(if $s >= 3600 then "\($s / 3600 | floor)h" else "\($s / 60 | floor)m" end)"
-          else
-              [$a.buckets[] | select(.expires > $now)] as $live
-              | def one($b): [$live[] | select(.bucket == $b)] | .[0];
-                one("5h") as $five | one("7d") as $week | one("7d_oi") as $fable
-                | [ (if $five then
-                        (left($five.expires; 18000)) as $s
-                        | "\(remaining($five.utilization; "5h"; $cur)) \($s / 3600 | floor):\($s % 3600 / 60 | floor | two)"
-                     else empty end),
-                    (if $week then
-                        remaining($week.utilization; "7d"; $cur)
-                     else empty end),
-                    (if $fable then
-                        "F.\(remaining($fable.utilization; "7d_oi"; $cur))"
-                     else empty end),
-                    (if $week then
-                        "\(left($week.expires; 604800) / 3600 | floor)h"
-                     else empty end)
-                  ]
-                | if length == 0 then "??" else join(" ") end
-          end) as $state
-        | "\($name) \($state)"
-      ] | join(" · ")
+          | {read: any($items[]; .read),
+             left: ([$items[].x | values] | sort),
+             total: ([$items[] | select(.a == 0 or .a < $end) | .c] | add // 0),
+             ahead: ([$items[].a | select(. < $end)] + [$end]
+                 | any(.[]; . as $t
+                     | $su * $su * $t > $d * ([$items[] | select(.a < $t) | .c] | add // 0)))};
+        def remaining($w):
+          if $w.ahead then "\(bold)\($w.total)%\(nobold)" else "\($w.total)%" end;
+        window("5h"; 18000) as $five
+      | window("7d"; 604800) as $week
+      | window("7d_oi"; 604800) as $fable
+      | [ (if $five.read then
+              [remaining($five),
+               ($five.left | select(. != [])
+                | map("\(. / 3600 | floor):\(. % 3600 / 60 | floor | two)") | join("/"))]
+              | join(" ")
+           else empty end),
+          (if $week.read then remaining($week) else empty end),
+          (if $fable.read then "F.\(remaining($fable))" else empty end),
+          (if $week.left != [] then
+              "\($week.left | map(. / 3600 | floor | tostring) | join("/"))h"
+           else empty end)
+        ] as $usage
+      | ([.accounts[] | select(.heldUntil != null and .heldUntil > $now)]
+         | sort_by(.heldUntil)
+         | map((((.heldUntil - $now) / 1000) | floor) as $s
+               | "\(if .hold == "refused" then "401" else "out" end) \(if $s >= 3600 then "\($s / 3600 | floor)h" else "\($s / 60 | floor)m" end)"))
+        as $holds
+      | (if $usage != [] then [$usage | join(" ")]
+         elif any(.accounts[]; .heldUntil == null or .heldUntil <= $now) then ["??"]
+         else [] end) + $holds
+      | join(" · ")
   end
 '
 
