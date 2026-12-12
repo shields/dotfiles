@@ -75,6 +75,13 @@ modules_persist "$selection_file" "$modules_selection"
 # Brew drops empty HOMEBREW_* variables, so an empty selection is written as none.
 export HOMEBREW_DOTFILES_BREW_MODULES=${modules_selection:-none}
 
+# Tracked dotfiles that configure only this repository.
+repo_only_paths=(
+    .editorconfig .gitignore .prettierignore .ruff.toml
+    .codex/README.md .codex/instructions.md
+    .emacs.d/AGENTS.md .emacs.d/provision.el
+)
+
 # Copy these files.
 copy_paths=(
     '.*' bin ':(exclude).github' ':(exclude).chezmoi*'
@@ -91,6 +98,9 @@ copy_paths=(
     ':(exclude).tmux.conf'
     ':(exclude).vimrc'
 )
+for repo_only_path in "${repo_only_paths[@]}"; do
+    copy_paths+=(":(exclude)$repo_only_path")
+done
 case $os in
 macos)
     copy_paths+=(
@@ -114,6 +124,22 @@ linux)
     ;;
 esac
 git ls-files -z -- "${copy_paths[@]}" | tar --null -cf - -T - | (cd "$HOME" && tar xvf -)
+
+# A home provisioned by an older version of this script may hold copies of these
+# paths. Remove one only if it matches a committed version, so that a file of
+# the user's own stays.
+for repo_only_path in "${repo_only_paths[@]}"; do
+    repo_only_copy=$HOME/$repo_only_path
+    # Under a symlinked directory, the path in $HOME can be the checkout's own file.
+    if [[ ! -f $repo_only_copy || -L $repo_only_copy || $repo_only_copy -ef $repo_only_path ]]; then
+        continue
+    fi
+    repo_only_blob=$(git hash-object -- "$repo_only_copy")
+    repo_only_blobs=$(git log --all --format= --raw --no-abbrev -- "$repo_only_path" | awk '{ print $4 }')
+    if grep -qxF "$repo_only_blob" <<<"$repo_only_blobs"; then
+        rm -- "$repo_only_copy"
+    fi
+done
 
 if [[ $os == linux && -f /etc/cog-gateway ]]; then
     rm -f "$HOME/.codex/rules/no-push.rules"

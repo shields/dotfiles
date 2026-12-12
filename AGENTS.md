@@ -65,7 +65,10 @@ It installs the remaining dotfiles by piping
 `git ls-files` through `tar` into `$HOME`: `bin/` and every git-tracked path
 starting with `.` (e.g. `.claude/`, `.zshrc`), except `.github/`, which holds
 GitHub-specific repository configuration. The copy excludes chezmoi metadata
-and its managed paths, so each path has one installer. Untracked files
+and its managed paths, so each path has one installer, and `repo_only_paths`,
+the dotfiles that configure only this repository, such as `.ruff.toml`.
+Provisioning deletes an installed copy of one of those only if it matches a
+version committed here. Untracked files
 are not copied by tar. Files are copied, not symlinked, so this repo is the
 source of truth; edits take effect after `make apply` for the chezmoi files or
 `./provision.sh` for the rest.

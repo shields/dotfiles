@@ -87,6 +87,16 @@ LINUX_EXCLUDES = (
     ".agents/skills/transcribe",
     ".claude/skills/transcribe",
 )
+REPO_ONLY = (
+    ".editorconfig",
+    ".gitignore",
+    ".prettierignore",
+    ".ruff.toml",
+    ".codex/README.md",
+    ".codex/instructions.md",
+    ".emacs.d/AGENTS.md",
+    ".emacs.d/provision.el",
+)
 MANAGED = {
     ".config/bat/config",
     ".config/ghostty/config",
@@ -113,6 +123,7 @@ BASE_COPY_PATHS = [
     ":(exclude).chezmoi*",
     *(f":(exclude){p}" for p in sorted(MANAGED)),
 ]
+COPY_PATHS = [*BASE_COPY_PATHS, *(f":(exclude){p}" for p in REPO_ONLY)]
 
 COPY_COMMAND = (
     'git ls-files -z -- "${copy_paths[@]}"'
@@ -202,6 +213,8 @@ def array_items(text: str, opener: str) -> list[str]:
 
 def copy_pathspecs(os_name: str) -> list[str]:
     base = array_items(TEXT, "copy_paths=(")
+    repo_only = array_items(TEXT, "repo_only_paths=(")
+    base += [f":(exclude){p}" for p in repo_only]
     branch_start = TEXT.index(f"\n{os_name})\n", TEXT.index("case $os in"))
     branch = TEXT[branch_start : TEXT.index("\n    ;;", branch_start)]
     return [*base, *array_items(branch, "copy_paths+=(")]
@@ -229,7 +242,7 @@ def selected(path: str, os_name: str) -> bool:
     """Which tracked paths each OS copies, written independently of the pathspecs."""
     if path == ".github" or path.startswith(".github/"):
         return False
-    if path.startswith(".chezmoi") or path in MANAGED:
+    if path.startswith(".chezmoi") or path in MANAGED or path in REPO_ONLY:
         return False
     if os_name == "macos":
         return path.startswith((".", "bin/", "Library/"))
@@ -285,7 +298,7 @@ def test_scripts_avoid_bash_4_features(script: Path) -> None:
 def test_only_the_nonempty_copy_array_is_expanded_whole(script: Path) -> None:
     # bash 3.2 treats an empty array as unset under `set -u`.
     names = set(re.findall(r"\$\{(\w+)\[@\]\}", script.read_text()))
-    assert names <= {"copy_paths"}
+    assert names <= {"copy_paths", "repo_only_paths"}
 
 
 def test_header_finds_the_checkout_and_the_user_once() -> None:
@@ -405,16 +418,17 @@ def test_chezmoi_applies_after_its_package_is_installed() -> None:
 def test_copy_uses_git_ls_files_through_tar() -> None:
     assert COPY_COMMAND in TEXT
     assert array_items(TEXT, "copy_paths=(") == BASE_COPY_PATHS
+    assert array_items(TEXT, "repo_only_paths=(") == list(REPO_ONLY)
     assert "tar cf - -T - bin Library" not in TEXT
 
 
 def test_macos_copy_adds_library() -> None:
-    assert copy_pathspecs("macos") == [*BASE_COPY_PATHS, "Library"]
+    assert copy_pathspecs("macos") == [*COPY_PATHS, "Library"]
 
 
 def test_linux_copy_leaves_out_exactly_the_macos_only_files() -> None:
     assert copy_pathspecs("linux") == [
-        *BASE_COPY_PATHS,
+        *COPY_PATHS,
         *(f":(exclude){p}" for p in LINUX_EXCLUDES),
     ]
 
@@ -443,6 +457,8 @@ SCRATCH_FILES = {
     "home/dot_gitconfig.tmpl": "",
     "home/dot_config/bat/config": "",
     ".zshrc": "",
+    ".ruff.toml": "",
+    ".codex/README.md": "",
     ".CFUserTextEncoding": "",
     ".iTerm2/com.googlecode.iterm2.plist": "",
     ".iTerm2/shell_integration.zsh": "",
@@ -509,6 +525,8 @@ def test_scratch_repo_macos_copy_matches_the_independent_selection(
     assert ".github/renovate.json5" not in actual
     assert {"bin/$", "Library/Application Support/with space.txt"} <= actual
     assert ".config/karabiner/karabiner.json" in actual
+    # iTerm2 loads its settings from ~/.iTerm2 where that is its custom folder.
+    assert ".iTerm2/com.googlecode.iterm2.plist" in actual
 
 
 def test_scratch_repo_linux_copy_drops_every_excluded_path(
@@ -556,6 +574,102 @@ def test_scratch_repo_tar_pipeline_carries_unusual_names(
     ).stdout.decode()
     members = {line for line in listing.splitlines() if not line.endswith("/")}
     assert members == set(git_ls_files(repo, copy_pathspecs("macos"), env))
+
+
+def repo_only_env(home: Path) -> dict[str, str]:
+    return {
+        "PATH": os.environ["PATH"],
+        "HOME": str(home),
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+    }
+
+
+def remove_repo_only_copies(repo: Path, env: dict[str, str]) -> None:
+    start = find(
+        r'^for repo_only_path in "\$\{repo_only_paths\[@\]\}"; do$',
+        find(r"^git ls-files -z "),
+    )
+    end = find(r"^done$", start)
+    script = "\n".join(
+        [
+            "set -euo pipefail",
+            f"repo_only_paths=({' '.join(REPO_ONLY)})",
+            *LINES[start : end + 1],
+        ]
+    )
+    result = subprocess.run(
+        ["/bin/bash", "-c", script],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_repo_only_copies_are_removed_only_where_committed(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    for directory in (repo / ".codex", repo / ".emacs.d", home / ".codex"):
+        directory.mkdir(parents=True)
+    env = repo_only_env(home)
+
+    def git(*args: str) -> None:
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+
+    def commit(name: str, content: str) -> None:
+        _ = (repo / name).write_text(content)
+        git("add", "--", name)
+        git("commit", "-q", "-m", name)
+
+    git("init", "-q")
+    commit(".ruff.toml", "old\n")
+    commit(".ruff.toml", "new\n")
+    commit(".codex/README.md", "readme\n")
+    commit(".gitignore", "ours\n")
+    commit(".editorconfig", "linked\n")
+    commit(".emacs.d/provision.el", "provision\n")
+    git("checkout", "-q", "-b", "side")
+    commit(".prettierignore", "side\n")
+    git("checkout", "-q", "-")
+    _ = (home / ".ruff.toml").write_text("old\n")
+    _ = (home / ".codex/README.md").write_text("readme\n")
+    _ = (home / ".prettierignore").write_text("side\n")
+    _ = (home / ".gitignore").write_text("theirs\n")
+    linked = tmp_path / "linked"
+    _ = linked.write_text("linked\n")
+    (home / ".editorconfig").symlink_to(linked)
+    (home / ".emacs.d").symlink_to(repo / ".emacs.d")
+    remove_repo_only_copies(repo, env)
+    assert not (home / ".ruff.toml").exists()
+    assert not (home / ".codex/README.md").exists()
+    assert not (home / ".prettierignore").exists()
+    assert (home / ".gitignore").read_text() == "theirs\n"
+    assert (home / ".editorconfig").is_symlink()
+    assert (repo / ".emacs.d/provision.el").exists()
+
+
+def test_repo_only_copies_stay_where_the_checkout_has_no_commits(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    repo.mkdir()
+    home.mkdir()
+    env = repo_only_env(home)
+    _ = (repo / ".gitignore").write_text("ours\n")
+    for args in (["init", "-q"], ["add", "--", ".gitignore"]):
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+    _ = (home / ".gitignore").write_text("ours\n")
+    remove_repo_only_copies(repo, env)
+    assert (home / ".gitignore").read_text() == "ours\n"
 
 
 def test_selection_is_resolved_and_saved_before_anything_changes() -> None:
