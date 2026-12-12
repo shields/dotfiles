@@ -90,7 +90,8 @@ Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 `home/.chezmoiignore` installs the Alacritty, emacs-plus, Ghostty, gpg-agent and
 Herdr files, the transcribe skill, `~/Library` and the scripts in `~/bin` that
 need a Mac only on macOS. It never installs `home/dot_emacs.d/AGENTS.md`, the
-instructions for agents that edit the Emacs configuration, or
+instructions for agents that edit the Emacs configuration, the
+`home/dot_emacs.d/CLAUDE.md` that imports them for Claude Code, or
 `home/dot_emacs.d/provision.el`, which `provision.sh` runs from the checkout.
 Where `/etc/cog-gateway` exists, it leaves out `~/.codex/rules/no-push.rules`,
 which `cog` removes in a gateway guest. `exact_dot_zsh.d` makes `~/.zsh.d` hold

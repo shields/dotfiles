@@ -1,5 +1,6 @@
 **/__pycache__
 .emacs.d/AGENTS.md
+.emacs.d/CLAUDE.md
 .emacs.d/provision.el
 {{ if ne .chezmoi.os "darwin" }}
 .agents/skills/transcribe

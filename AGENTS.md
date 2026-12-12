@@ -64,8 +64,10 @@ Debian starts a new account with copies of `/etc/skel/.bashrc` and
 still identical to its skeleton.
 Chezmoi reads uncommitted and untracked files in `home/`, so keep only deployable
 configuration there, apart from files that `home/.chezmoiignore` names, such as
-the Emacs `AGENTS.md` and `provision.el` that belong beside the configuration
-they describe and set up. Test rendered output in temporary homes with chezmoi's
+the Emacs `AGENTS.md`, `CLAUDE.md` and `provision.el` that belong beside the
+configuration they describe and set up. Claude Code loads a nested
+`AGENTS.md` only through a `CLAUDE.md` beside it that imports it with
+`@AGENTS.md`. Test rendered output in temporary homes with chezmoi's
 config, cache and persistent state isolated too (`tests/test_provision.py`).
 
 It installs the remaining dotfiles by piping
