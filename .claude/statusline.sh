@@ -311,10 +311,13 @@ select(valid)
                         | "\(remaining($five.utilization; "5h"; $cur)) \($s / 3600 | floor):\($s % 3600 / 60 | floor | two)"
                      else empty end),
                     (if $week then
-                        "\(remaining($week.utilization; "7d"; $cur)) \(left($week.expires; 604800) / 3600 | floor)h"
+                        remaining($week.utilization; "7d"; $cur)
                      else empty end),
                     (if $fable then
-                        "Fable \(remaining($fable.utilization; "7d_oi"; $cur))"
+                        "F.\(remaining($fable.utilization; "7d_oi"; $cur))"
+                     else empty end),
+                    (if $week then
+                        "\(left($week.expires; 604800) / 3600 | floor)h"
                      else empty end)
                   ]
                 | if length == 0 then "??" else join(" ") end

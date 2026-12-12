@@ -701,7 +701,7 @@ def test_pooled_session_shows_each_account(statusline: Statusline) -> None:
     # the Fable window does not.
     assert line == (
         f" {LEFT} · Fable 5.2 · shields out 62h"
-        f" · {BOLD}shields2{NOBOLD} {BOLD}69%{NOBOLD} 141h Fable 94%"
+        f" · {BOLD}shields2{NOBOLD} {BOLD}69%{NOBOLD} F.94% 141h"
     )
     assert OWN_TEXT not in line
     assert statusline.urls() == []
@@ -794,7 +794,7 @@ def test_buckets_come_in_a_fixed_order_and_others_are_ignored(
             bucket("5h", 0.13, 2 * HOUR + 30 * 60),
         ),
     )
-    assert line == f" {LEFT} · a 87% 2:30 70% 100h Fable 94%"
+    assert line == f" {LEFT} · a 87% 2:30 70% F.94% 100h"
 
 
 @pytest.mark.parametrize(
@@ -802,7 +802,7 @@ def test_buckets_come_in_a_fixed_order_and_others_are_ignored(
     [
         ([bucket("5h", 0.4, 90 * 60)], "60% 1:30"),
         ([bucket("7d", 0.4, 100 * HOUR)], "60% 100h"),
-        ([bucket("7d_oi", 0.4, 100 * HOUR)], "Fable 60%"),
+        ([bucket("7d_oi", 0.4, 100 * HOUR)], "F.60%"),
         ([bucket("30d", 0.4, 100 * HOUR)], "??"),
         ([], "??"),
         ([bucket("7d", 0.4, 0)], "??"),  # reset at the answer's now
@@ -871,7 +871,7 @@ def test_times_left_are_clamped_and_floored(
         # Halfway through the window, 60% used is ahead of pace and 40% is not.
         ("5h", FIVE_HOURS / 2, "{} 2:30"),
         ("7d", WEEK / 2, "{} 84h"),
-        ("7d_oi", WEEK / 2, "Fable {}"),
+        ("7d_oi", WEEK / 2, "F.{}"),
     ],
 )
 @pytest.mark.parametrize(("used", "ahead"), [(0.6, True), (0.4, False)])
@@ -895,7 +895,7 @@ def test_each_window_is_bold_when_usage_runs_ahead_of_it(
     [
         ("5h", FIVE_HOURS / 2, "{} 2:30"),
         ("7d", WEEK / 2, "{} 84h"),
-        ("7d_oi", WEEK / 2, "Fable {}"),
+        ("7d_oi", WEEK / 2, "F.{}"),
     ],
 )
 @pytest.mark.parametrize(("used", "ahead"), [(0.5, False), (0.51, True)])
@@ -920,7 +920,7 @@ def test_run_rate_is_exact_at_the_boundary(
     [
         ("5h", FIVE_HOURS / 2, "{} 2:30"),
         ("7d", WEEK / 2, "{} 84h"),
-        ("7d_oi", WEEK / 2, "Fable {}"),
+        ("7d_oi", WEEK / 2, "F.{}"),
     ],
 )
 @pytest.mark.parametrize(("used", "ahead"), [(0.5, False), (0.51, True)])
@@ -1192,8 +1192,8 @@ def test_each_window_is_judged_for_the_pool_on_its_own(
         current="a",
     )
     assert line == (
-        f" {LEFT} · {BOLD}a{NOBOLD} {BOLD}10%{NOBOLD} 2:30 10% 84h"
-        f" Fable {BOLD}10%{NOBOLD} · b 80% 2:30 95% 84h Fable 50%"
+        f" {LEFT} · {BOLD}a{NOBOLD} {BOLD}10%{NOBOLD} 2:30 10%"
+        f" F.{BOLD}10%{NOBOLD} 84h · b 80% 2:30 95% F.50% 84h"
     )
 
 

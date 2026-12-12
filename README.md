@@ -624,9 +624,9 @@ bold for the account that the session's next request would use. An account that
 the gateway has stopped using shows why and for how long: `out 62h` (or `42m`)
 when its limit rejected a request, `401 9m` when its token was refused. Any
 other shows the remaining percent and time of the five-hour window (`87% 4:12`)
-and of the week (`69% 141h`), and the remaining percent of the Fable window
-(`Fable 94%`), for those buckets that have not expired, or `??` when none is
-known. Times are taken from the answer's own clock. Since the gateway keeps a VM
+and the remaining percents of the week and the Fable window followed by the
+week's time (`69% F.94% 141h`), for those buckets that have not expired, or `??`
+when none is known. Times are taken from the answer's own clock. Since the gateway keeps a VM
 on one account until it nears a limit, the pace is the pool's: the current
 account's percent for a window is bold when, at the pool's use-weighted rate,
 what remains in its accounts runs out before any of them resets that window. An
