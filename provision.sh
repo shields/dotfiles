@@ -173,6 +173,11 @@ repo_only_paths=(
     .codex/README.md .codex/instructions.md
     .emacs.d/AGENTS.md .emacs.d/provision.el
 )
+# Dotfiles that this repository installed once and no longer does.
+retired_paths=(
+    .claude/skills/ty-lsp/.claude-plugin/plugin.json
+    .claude/skills/ty-lsp/.lsp.json
+)
 
 # Copy the dotfiles that chezmoi does not manage, right after the ones it does:
 # .claude/settings.json runs hooks that chezmoi installs.
@@ -193,8 +198,6 @@ copy_paths=(
     ':(exclude).claude/skills/bughunt'
     ':(exclude).claude/skills/deep-search'
     ':(exclude).claude/skills/transcribe'
-    ':(exclude).claude/skills/ty-lsp/.claude-plugin/plugin.json'
-    ':(exclude).claude/skills/ty-lsp/.lsp.json'
     ':(exclude).claude/statusline.sh'
     ':(exclude).codex/AGENTS.md'
     ':(exclude).codex/hooks.json'
@@ -296,18 +299,24 @@ esac
 git ls-files -z -- "${copy_paths[@]}" | tar --null -cf - -T - | (cd "$HOME" && tar xvf -)
 
 # A home provisioned by an older version of this script may hold copies of these
-# paths. Remove one only if it matches a committed version, so that a file of
-# the user's own stays.
-for repo_only_path in "${repo_only_paths[@]}"; do
-    repo_only_copy=$HOME/$repo_only_path
+# paths. Remove one only if its content was committed here, at any path, so that
+# a file of the user's own stays, and then each directory that it leaves empty.
+for stale_path in "${repo_only_paths[@]}" "${retired_paths[@]}"; do
+    stale_copy=$HOME/$stale_path
     # Under a symlinked directory, the path in $HOME can be the checkout's own file.
-    if [[ ! -f $repo_only_copy || -L $repo_only_copy || $repo_only_copy -ef $repo_only_path ]]; then
+    if [[ ! -f $stale_copy || -L $stale_copy || $stale_copy -ef $stale_path ]]; then
         continue
     fi
-    repo_only_blob=$(git hash-object -- "$repo_only_copy")
-    repo_only_blobs=$(git log --all --format= --raw --no-abbrev -- "$repo_only_path" | awk '{ print $4 }')
-    if grep -qxF "$repo_only_blob" <<<"$repo_only_blobs"; then
-        rm -- "$repo_only_copy"
+    stale_blob=$(git hash-object -- "$stale_copy")
+    stale_commit=$(git log --all --format=%H -1 --find-object="$stale_blob")
+    if [[ -n $stale_commit ]]; then
+        rm -- "$stale_copy"
+        stale_dir=${stale_copy%/*}
+        # rmdir fails on a symlink to a directory, even an empty one.
+        while [[ $stale_dir != "$HOME" && ! -L $stale_dir && -z $(ls -A -- "$stale_dir") ]]; do
+            rmdir -- "$stale_dir"
+            stale_dir=${stale_dir%/*}
+        done
     fi
 done
 

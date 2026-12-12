@@ -77,8 +77,13 @@ with `.` (e.g. `.claude/settings.json`, `.config/karabiner/`), except
 excludes chezmoi metadata and its managed paths, so each path has one
 installer, and `repo_only_paths`, the dotfiles that configure only this
 repository, such as `.ruff.toml`.
-Provisioning deletes an installed copy of one of those only if it matches a
-version committed here. Untracked files
+Provisioning deletes an installed copy of one of those, or of
+`retired_paths`, the dotfiles it no longer installs, only if its content was
+committed here at any path, and then each directory that the copy leaves empty.
+When chezmoi stops managing a file, add its path in `$HOME` to `retired_paths`,
+since chezmoi leaves the installed copy behind; a template's output is never a
+committed blob, so its copy stays. `retired_paths` must keep at least one entry,
+since bash 3.2 cannot expand an empty array under `set -u`. Untracked files
 are not copied by tar. Files are copied, not symlinked, so this repo is the
 source of truth; edits take effect after `make apply` for the chezmoi files or
 `./provision.sh` for the rest.

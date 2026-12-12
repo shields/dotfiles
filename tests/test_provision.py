@@ -91,6 +91,10 @@ REPO_ONLY = (
     ".emacs.d/AGENTS.md",
     ".emacs.d/provision.el",
 )
+RETIRED = (
+    ".claude/skills/ty-lsp/.claude-plugin/plugin.json",
+    ".claude/skills/ty-lsp/.lsp.json",
+)
 MANAGED = {
     ".agents/AGENTS.md",
     ".agents/skills/bughunt/SKILL.md",
@@ -104,8 +108,6 @@ MANAGED = {
     ".bashrc",
     ".claude/CLAUDE.md",
     ".claude/hooks/dependency_guard.py",
-    ".claude/skills/ty-lsp/.claude-plugin/plugin.json",
-    ".claude/skills/ty-lsp/.lsp.json",
     ".claude/statusline.sh",
     ".codex/AGENTS.md",
     ".codex/hooks.json",
@@ -381,8 +383,11 @@ def test_scripts_avoid_bash_4_features(script: Path) -> None:
 @pytest.mark.parametrize("script", SCRIPTS, ids=SCRIPT_IDS)
 def test_only_the_nonempty_copy_array_is_expanded_whole(script: Path) -> None:
     # bash 3.2 treats an empty array as unset under `set -u`.
-    names = set(re.findall(r"\$\{(\w+)\[@\]\}", script.read_text()))
-    assert names <= {"copy_paths", "repo_only_paths"}
+    text = script.read_text()
+    names = {match[1] for match in re.finditer(r"\$\{(\w+)\[@\]\}", text)}
+    assert names <= {"copy_paths", "repo_only_paths", "retired_paths"}
+    for name in names:
+        assert array_items(text, f"{name}=("), name
 
 
 def test_header_finds_the_checkout_and_the_user_once() -> None:
@@ -508,6 +513,7 @@ def test_copy_uses_git_ls_files_through_tar() -> None:
     assert find(r"^if ! chezmoi ") < find(r"^git ls-files -z ")
     assert array_items(TEXT, "copy_paths=(") == BASE_COPY_PATHS
     assert array_items(TEXT, "repo_only_paths=(") == list(REPO_ONLY)
+    assert array_items(TEXT, "retired_paths=(") == list(RETIRED)
     assert "tar cf - -T - bin Library" not in TEXT
 
 
@@ -670,15 +676,14 @@ def repo_only_env(home: Path) -> dict[str, str]:
 
 
 def remove_repo_only_copies(repo: Path, env: dict[str, str]) -> None:
-    start = find(
-        r'^for repo_only_path in "\$\{repo_only_paths\[@\]\}"; do$',
-        find(r"^git ls-files -z "),
-    )
+    arrays = r'"\$\{repo_only_paths\[@\]\}" "\$\{retired_paths\[@\]\}"'
+    start = find(rf"^for stale_path in {arrays}; do$", find(r"^git ls-files -z "))
     end = find(r"^done$", start)
     script = "\n".join(
         [
             "set -euo pipefail",
             f"repo_only_paths=({' '.join(REPO_ONLY)})",
+            f"retired_paths=({' '.join(RETIRED)})",
             *LINES[start : end + 1],
         ]
     )
@@ -734,6 +739,104 @@ def test_repo_only_copies_are_removed_only_where_committed(tmp_path: Path) -> No
     assert (home / ".gitignore").read_text() == "theirs\n"
     assert (home / ".editorconfig").is_symlink()
     assert (repo / ".emacs.d/provision.el").exists()
+
+
+def test_retired_copies_and_the_directories_they_leave_empty_are_removed(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    skill = Path(".claude/skills/ty-lsp")
+    for directory in (repo / skill / ".claude-plugin", home / skill / ".claude-plugin"):
+        directory.mkdir(parents=True)
+    (home / ".claude/skills/kept").mkdir()
+    env = repo_only_env(home)
+    for name in RETIRED:
+        _ = (repo / name).write_text(f"{name}\n")
+        _ = (home / name).write_text(f"{name}\n")
+    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+    remove_repo_only_copies(repo, env)
+    assert not (home / skill).exists()
+    assert (home / ".claude/skills/kept").is_dir()
+
+
+def test_a_retired_copy_the_user_changed_stays_with_its_directory(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    plugin, lsp = RETIRED
+    for directory in (repo / plugin, home / plugin):
+        directory.parent.mkdir(parents=True)
+    env = repo_only_env(home)
+    for name in RETIRED:
+        _ = (repo / name).write_text("committed\n")
+    _ = (home / plugin).write_text("committed\n")
+    _ = (home / lsp).write_text("changed\n")
+    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+    remove_repo_only_copies(repo, env)
+    assert not (home / plugin).parent.exists()
+    assert (home / lsp).read_text() == "changed\n"
+
+
+def test_a_retired_copy_committed_only_as_a_chezmoi_source_is_removed(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    _, lsp = RETIRED
+    source = "home/dot_claude/skills/ty-lsp/dot_lsp.json"
+    (repo / source).parent.mkdir(parents=True)
+    (home / lsp).parent.mkdir(parents=True)
+    env = repo_only_env(home)
+    _ = (repo / source).write_text("committed\n")
+    _ = (home / lsp).write_text("committed\n")
+    for args in (["init", "-q"], ["add", "--", source], ["commit", "-q", "-m", "a"]):
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+    remove_repo_only_copies(repo, env)
+    assert not (home / lsp).exists()
+
+
+def test_retired_copies_leave_a_home_that_held_nothing_else(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    plugin, _ = RETIRED
+    for directory in (repo / plugin, home / plugin):
+        directory.parent.mkdir(parents=True)
+    env = repo_only_env(home)
+    for name in RETIRED:
+        _ = (repo / name).write_text("committed\n")
+        _ = (home / name).write_text("committed\n")
+    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+    remove_repo_only_copies(repo, env)
+    assert home.is_dir()
+    assert not list(home.iterdir())
+
+
+def test_a_symlinked_directory_that_retired_copies_leave_empty_stays(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    linked = tmp_path / "linked"
+    skill = Path(".claude/skills/ty-lsp")
+    for directory in (repo / skill / ".claude-plugin", linked / ".claude-plugin"):
+        directory.mkdir(parents=True)
+    (home / skill).parent.mkdir(parents=True)
+    (home / skill).symlink_to(linked)
+    env = repo_only_env(home)
+    for name in RETIRED:
+        _ = (repo / name).write_text("committed\n")
+        _ = (home / name).write_text("committed\n")
+    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+    remove_repo_only_copies(repo, env)
+    assert (home / skill).is_symlink()
+    assert linked.is_dir()
+    assert not list(linked.iterdir())
 
 
 def test_repo_only_copies_stay_where_the_checkout_has_no_commits(
