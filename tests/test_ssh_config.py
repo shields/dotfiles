@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SSH_CONFIG = REPO / ".ssh/config"
+SSH_CONFIG = REPO / "home/private_dot_ssh/config"
 LIMA_INCLUDE = "Include ~/.lima/*/ssh.config"
 
 LIMA_HOST = """Host lima-test

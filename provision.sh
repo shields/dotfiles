@@ -85,18 +85,29 @@ repo_only_paths=(
 # Copy these files.
 copy_paths=(
     '.*' bin ':(exclude).github' ':(exclude).chezmoi*'
+    ':(exclude).bash_profile'
+    ':(exclude).bashrc'
+    ':(exclude).config/alacritty/alacritty.toml'
     ':(exclude).config/bat/config'
+    ':(exclude).config/emacs-plus/build.yml'
     ':(exclude).config/ghostty/config'
     ':(exclude).config/git/ignore'
     ':(exclude).config/herdr-app/settings.json'
     ':(exclude).config/herdr-app/themes/shields.json'
+    ':(exclude).config/repomix/repomix.config.json'
     ':(exclude).config/starship.toml'
     ':(exclude).config/yt-dlp/config'
     ':(exclude).gitconfig'
+    ':(exclude).gnupg/gpg-agent.conf'
     ':(exclude).inputrc'
+    ':(exclude).mailrc'
+    ':(exclude).npmrc'
+    ':(exclude).profile'
     ':(exclude).ripgreprc'
+    ':(exclude).ssh/config'
     ':(exclude).tmux.conf'
     ':(exclude).vimrc'
+    ':(exclude).wgetrc'
 )
 for repo_only_path in "${repo_only_paths[@]}"; do
     copy_paths+=(":(exclude)$repo_only_path")
@@ -112,9 +123,6 @@ linux)
         ':(exclude).CFUserTextEncoding'
         ':(exclude).iTerm2/com.googlecode.iterm2.plist'
         ':(exclude).config/karabiner'
-        ':(exclude).config/alacritty'
-        ':(exclude).config/emacs-plus'
-        ':(exclude).gnupg/gpg-agent.conf'
         ':(exclude)bin/chrome-tabs-to-markdown'
         ':(exclude)bin/clean_downloads.py'
         ':(exclude)bin/ssh-keygen-keychain'
@@ -222,6 +230,27 @@ fi
 
 brew update
 
+# Debian gives a new account /etc/skel's .bashrc and .profile, which chezmoi
+# reports as conflicts. Remove one only while it is still the skeleton's copy,
+# so that a file of the user's own stays.
+if [[ $os == linux ]]; then
+    for skeleton_name in .bashrc .profile; do
+        skeleton_copy=$HOME/$skeleton_name
+        if [[ -f $skeleton_copy && ! -L $skeleton_copy ]] && cmp -s "/etc/skel/$skeleton_name" "$skeleton_copy"; then
+            rm -- "$skeleton_copy"
+        fi
+    done
+fi
+
+# Before the package installers, which read files that chezmoi installs: npm,
+# which runs for brew bundle and cargo_install_global, reads ignore-scripts
+# from ~/.npmrc.
+brew install chezmoi
+if ! chezmoi --source "$dotfiles_root" --less-interactive --error-on-conflict apply; then
+    echo "provision.sh: chezmoi apply failed; run 'make diff' and resolve any conflicts as described in README.md" >&2
+    exit 1
+fi
+
 # brew bundle finds cargo only on the PATH brew was started with. Without it,
 # the cargo entries install the rust formula, which cleanup then removes.
 # Homebrew asks before it installs dependencies, which rustup has on Linux.
@@ -270,11 +299,6 @@ fi
 # Homebrew's ghist installs its zsh completion in site-functions, which a copy
 # in the completion cache would shadow.
 completion_remove ghist
-
-if ! chezmoi --source "$dotfiles_root" --less-interactive --error-on-conflict apply; then
-    echo "provision.sh: chezmoi apply failed; run 'make diff' and resolve any conflicts as described in README.md" >&2
-    exit 1
-fi
 
 # The image build mounts Homebrew's download cache to keep it for the next
 # build, which --prune=all would empty.

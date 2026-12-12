@@ -20,9 +20,9 @@ PRETTIER_SOURCES = .
 # (.zshrc, .zprofile, .zsh.d/*.zsh, tests/*.zsh) and vendored files
 # (.iTerm2/*) are excluded because neither tool supports zsh.
 SHELL_SOURCES = \
-	.bashrc \
-	.bash_profile \
-	.profile \
+	home/dot_bashrc \
+	home/dot_bash_profile \
+	home/dot_profile \
 	.claude/statusline.sh \
 	provision.sh \
 	provision/cli-tools.sh \
@@ -44,8 +44,9 @@ SHELL_SOURCES = \
 build:
 	bun run tsc --noEmit
 
+# A CI runner has no ~/.npmrc, which is what sets ignore-scripts elsewhere.
 setup:
-	bun install --frozen-lockfile
+	bun install --frozen-lockfile --ignore-scripts
 	uv sync --locked
 
 ci-tools:

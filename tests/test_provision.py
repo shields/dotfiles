@@ -78,9 +78,6 @@ LINUX_EXCLUDES = (
     ".CFUserTextEncoding",
     ".iTerm2/com.googlecode.iterm2.plist",
     ".config/karabiner",
-    ".config/alacritty",
-    ".config/emacs-plus",
-    ".gnupg/gpg-agent.conf",
     "bin/chrome-tabs-to-markdown",
     "bin/clean_downloads.py",
     "bin/ssh-keygen-keychain",
@@ -98,20 +95,34 @@ REPO_ONLY = (
     ".emacs.d/provision.el",
 )
 MANAGED = {
+    ".bash_profile",
+    ".bashrc",
+    ".config/alacritty/alacritty.toml",
     ".config/bat/config",
+    ".config/emacs-plus/build.yml",
     ".config/ghostty/config",
     ".config/git/ignore",
     ".config/herdr-app/settings.json",
     ".config/herdr-app/themes/shields.json",
+    ".config/repomix/repomix.config.json",
     ".config/starship.toml",
     ".config/yt-dlp/config",
     ".gitconfig",
+    ".gnupg/gpg-agent.conf",
     ".inputrc",
+    ".mailrc",
+    ".npmrc",
+    ".profile",
     ".ripgreprc",
+    ".ssh/config",
     ".tmux.conf",
     ".vimrc",
+    ".wgetrc",
 }
 MACOS_ONLY_MANAGED = {
+    ".config/alacritty/alacritty.toml",
+    ".config/emacs-plus/build.yml",
+    ".gnupg/gpg-agent.conf",
     ".config/ghostty/config",
     ".config/herdr-app/settings.json",
     ".config/herdr-app/themes/shields.json",
@@ -249,13 +260,10 @@ def selected(path: str, os_name: str) -> bool:
     if not path.startswith((".", "bin/")):
         return False
     excluded = (
-        path in {".CFUserTextEncoding", ".gnupg/gpg-agent.conf"}
-        or path == ".iTerm2/com.googlecode.iterm2.plist"
+        path in {".CFUserTextEncoding", ".iTerm2/com.googlecode.iterm2.plist"}
         or path.startswith(
             (
                 ".config/karabiner/",
-                ".config/alacritty/",
-                ".config/emacs-plus/",
                 ".agents/skills/transcribe/",
                 ".claude/skills/transcribe/",
             )
@@ -410,7 +418,11 @@ def test_macos_sh_holds_the_macos_only_commands() -> None:
 def test_chezmoi_applies_after_its_package_is_installed() -> None:
     apply = find(r'^if ! chezmoi --source "\$dotfiles_root"')
     assert LINES[apply].endswith(" --less-interactive --error-on-conflict apply; then")
-    assert find(r"^brew autoremove$") < apply
+    assert not openers(apply)
+    assert find(r"^brew update$") < find(r"^brew install chezmoi$") == apply - 1
+    # npm reads ignore-scripts from the ~/.npmrc that chezmoi installs.
+    assert apply < find(r"^cargo_crates=")
+    assert apply < find(r"^brew bundle --force ")
     assert "git config --global user.email" not in TEXT
     assert "git config --global github.user" not in TEXT
 
@@ -537,7 +549,6 @@ def test_scratch_repo_linux_copy_drops_every_excluded_path(
     assert actual == {
         ".zshrc",
         ".iTerm2/shell_integration.zsh",
-        ".config/repomix/repomix.config.json",
         ".agents/skills/bughunt/SKILL.md",
         ".claude/skills/bughunt",
         "bin/ghfork",
@@ -949,7 +960,7 @@ def test_cf_and_its_completion_follow_the_cloud_module_after_the_bundle() -> Non
         "else",
         "completion_remove cf",
     ]
-    assert find(r"^brew autoremove") < guard < find(r"^if ! chezmoi ")
+    assert find(r"^brew autoremove") < guard < find(r"^uv cache prune$")
     assert 'npm "cf"' in (REPO / "brew" / "cloud.Brewfile").read_text()
 
 
@@ -958,7 +969,7 @@ def test_npm_packages_are_reinstalled_past_the_cooldown_after_bundle() -> None:
     assert LINES[listing + 1] == "for npm_package in $npm_packages; do"
     assert LINES[listing + 2].strip() == 'npm_install_global "$npm_package"'
     assert not openers(listing)
-    assert find(r"^brew autoremove") < listing < find(r"^if ! chezmoi ")
+    assert find(r"^brew autoremove") < listing < find(r"^uv cache prune$")
     cloud = find(r'^if modules_has "\$modules_selection" cloud; then', listing)
     assert listing < cloud
 
@@ -968,13 +979,13 @@ def test_go_packages_are_reinstalled_past_the_cooldown_after_bundle() -> None:
     assert LINES[listing + 1] == "for go_package in $go_packages; do"
     assert LINES[listing + 2].strip() == 'go_install_global "$go_package"'
     assert not openers(listing)
-    assert find(r"^brew autoremove") < listing < find(r"^if ! chezmoi ")
+    assert find(r"^brew autoremove") < listing < find(r"^uv cache prune$")
 
 
 def test_the_ghist_completion_comes_from_homebrew_not_the_cache() -> None:
     removal = find(r"^completion_remove ghist$")
     assert not openers(removal)
-    assert find(r"^brew autoremove") < removal < find(r"^if ! chezmoi ")
+    assert find(r"^brew autoremove") < removal < find(r"^uv cache prune$")
     assert "completion_install ghist" not in TEXT
     dev = (REPO / "brew" / "dev.Brewfile").read_text()
     assert 'brew "shields/tap/ghist", trusted: true' in dev
@@ -1178,6 +1189,11 @@ MACOS_SPINE = (
     '(cd "$HOME/.oh-my-zsh/custom/plugins/fzf-tab" && git pull)',
     '(cd "$HOME/.oh-my-zsh/custom/plugins/git-prompt-watcher" && git pull)',
     "brew update",
+    "brew install chezmoi",
+    (
+        'if ! chezmoi --source "$dotfiles_root" '
+        "--less-interactive --error-on-conflict apply; then"
+    ),
     (
         'brew bundle --force --no-upgrade --upgrade-formulae="$brew_formulae" | '
         "(grep -v '^Using ' || true)"
@@ -1185,10 +1201,6 @@ MACOS_SPINE = (
     "brew bundle cleanup --force",
     f"{BREW_OUTDATED} | sed '/^google-chrome$/d' | xargs -r brew upgrade --cask --yes",
     "brew autoremove",
-    (
-        'if ! chezmoi --source "$dotfiles_root" '
-        "--less-interactive --error-on-conflict apply; then"
-    ),
     "brew cleanup --prune=all",
     "uv cache prune",
     "go clean -modcache",
@@ -1616,14 +1628,24 @@ def test_apply_owns_only_the_managed_files_and_is_idempotent(
     assert ".gitconfig" in preview.stdout
     assert not (chezmoi.home / ".gitconfig").exists()
     _ = chezmoi.run("apply", os_name=os_name)
+    installed = expected | {".config/git/config"}
     assert {
         str(p.relative_to(chezmoi.home)) for p in chezmoi.home.rglob("*") if p.is_file()
-    } == expected | {".config/git/config"}
-    for name in expected - {".gitconfig"}:
-        source = chezmoi.source / "home" / f"dot_{name.removeprefix('.')}"
+    } == installed
+    # An ignored file whose directory is not ignored leaves the directory behind.
+    assert {
+        str(p.relative_to(chezmoi.home)) for p in chezmoi.home.rglob("*") if p.is_dir()
+    } == {str(parent) for name in installed for parent in Path(name).parents[:-1]}
+    for name in expected:
         target = chezmoi.home / name
-        assert target.read_bytes() == source.read_bytes()
+        source_path = chezmoi.run("source-path", str(target), os_name=os_name)
+        source = Path(source_path.stdout.strip())
+        if source.suffix != ".tmpl":
+            assert target.read_bytes() == source.read_bytes()
         assert not target.is_symlink()
+    for private in (".ssh", ".gnupg"):
+        if (chezmoi.home / private).exists():
+            assert (chezmoi.home / private).stat().st_mode & 0o777 == 0o700
     modified = {name: (chezmoi.home / name).stat().st_mtime_ns for name in expected}
     _ = chezmoi.run("apply", os_name=os_name)
     _ = chezmoi.run("verify", os_name=os_name)
@@ -1665,6 +1687,59 @@ def test_first_apply_preserves_a_conflicting_existing_file(chezmoi: Chezmoi) -> 
     _ = target.write_text(local)
     assert chezmoi.run("apply", check=False).returncode != 0
     assert target.read_text() == local
+
+
+def remove_skeleton_copies(home: Path, skel: Path) -> None:
+    guard = find(rf"^{re.escape(LINUX_GUARD)}$", find(r"^brew update$"))
+    assert guard < find(r"^brew install chezmoi$")
+    script = "\n".join(["set -euo pipefail", LINES[guard], *block(guard), "fi"])
+    assert script.count("/etc/skel/") == 1
+    result = subprocess.run(
+        ["/bin/bash", "-c", script.replace("/etc/skel", str(skel))],
+        env={"PATH": os.environ["PATH"], "HOME": str(home), "os": "linux"},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_debian_skeleton_copies_give_way_to_the_managed_files(
+    chezmoi: Chezmoi,
+) -> None:
+    skel = chezmoi.root / "skel"
+    skel.mkdir()
+    for name in (".bash_logout", ".bashrc", ".profile"):
+        _ = (skel / name).write_text(f"# skeleton {name}\n")
+        _ = shutil.copyfile(skel / name, chezmoi.home / name)
+    assert chezmoi.run("apply", check=False).returncode != 0
+    remove_skeleton_copies(chezmoi.home, skel)
+    assert (chezmoi.home / ".bash_logout").exists()
+    _ = chezmoi.run("apply")
+    for name in (".bashrc", ".profile"):
+        source = chezmoi.source / "home" / f"dot_{name.removeprefix('.')}"
+        assert (chezmoi.home / name).read_bytes() == source.read_bytes()
+
+
+@pytest.mark.parametrize("kind", ["edited", "symlink", "no skeleton"])
+def test_a_file_that_is_not_the_skeleton_copy_stays(tmp_path: Path, kind: str) -> None:
+    home = tmp_path / "home"
+    skel = tmp_path / "skel"
+    home.mkdir()
+    skel.mkdir()
+    target = home / ".profile"
+    local = "# skeleton\nPATH=$HOME/bin:$PATH\n"
+    if kind != "no skeleton":
+        _ = (skel / ".profile").write_text("# skeleton\n")
+    if kind == "symlink":
+        target.symlink_to(skel / ".profile")
+    else:
+        _ = target.write_text(local)
+    remove_skeleton_copies(home, skel)
+    assert target.is_symlink() == (kind == "symlink")
+    assert target.read_text() == ("# skeleton\n" if kind == "symlink" else local)
 
 
 @pytest.mark.parametrize("failure", ["", "conflict", "template"])

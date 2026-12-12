@@ -51,12 +51,16 @@ limitations under the License.
 ## Deployment
 
 `provision.sh` runs on macOS and on Debian Linux, which it tells apart with
-`uname -s`; any other OS is an error. After Homebrew installs its base module,
-chezmoi installs the files in `home/`, selected by `.chezmoiroot`. The README
-lists their source and destination paths.
+`uname -s`; any other OS is an error. Once Homebrew is installed and updated,
+`provision.sh` installs chezmoi, which installs the files in `home/`, selected
+by `.chezmoiroot`, before any package installer that reads them runs: npm, for
+one, reads `~/.npmrc`. The README lists their source and destination paths.
 `make diff` previews these files and `make apply` installs them independently
 of provisioning. Both use this checkout explicitly. Existing conflicts fail,
 including on first adoption; the README describes interactive resolution.
+Debian starts a new account with copies of `/etc/skel/.bashrc` and
+`/etc/skel/.profile`, so on Linux `provision.sh` first removes each one that is
+still identical to its skeleton.
 Chezmoi reads uncommitted and untracked files in `home/`, so keep only deployable
 configuration there. Test rendered output in temporary homes with chezmoi's
 config, cache and persistent state isolated too (`tests/test_provision.py`).
@@ -74,9 +78,10 @@ source of truth; edits take effect after `make apply` for the chezmoi files or
 `./provision.sh` for the rest.
 
 - macOS also copies `Library/`.
-- Linux leaves out the files that only a Mac can use. The list is `copy_paths`
-  in `provision.sh`, and `tests/test_provision.py` checks it, so a new
-  macOS-only file needs an entry in both.
+- Linux leaves out the files that only a Mac can use. For the tar copy the list
+  is `copy_paths` in `provision.sh`, and for chezmoi it is
+  `home/.chezmoiignore`. `tests/test_provision.py` checks both, so a new
+  macOS-only file needs an entry there too.
 - The macOS-only steps are functions in `provision/macos.sh`, which
   `provision.sh` calls in the order a macOS run needs them. Call them as plain
   statements: inside `fn &&`, `fn ||` or `if fn`, errexit is off. The apt

@@ -40,19 +40,33 @@ Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 | Source                                          | Installed file                            |
 | ----------------------------------------------- | ----------------------------------------- |
 | `home/dot_gitconfig.tmpl`                       | `~/.gitconfig`                            |
-| `home/dot_config/git/ignore`                    | `~/.config/git/ignore`                    |
+| `home/dot_bash_profile`                         | `~/.bash_profile`                         |
+| `home/dot_bashrc`                               | `~/.bashrc`                               |
+| `home/dot_config/alacritty/alacritty.toml`      | `~/.config/alacritty/alacritty.toml`      |
 | `home/dot_config/bat/config`                    | `~/.config/bat/config`                    |
+| `home/dot_config/emacs-plus/build.yml`          | `~/.config/emacs-plus/build.yml`          |
 | `home/dot_config/ghostty/config`                | `~/.config/ghostty/config`                |
+| `home/dot_config/git/ignore`                    | `~/.config/git/ignore`                    |
 | `home/dot_config/herdr-app/settings.json`       | `~/.config/herdr-app/settings.json`       |
 | `home/dot_config/herdr-app/themes/shields.json` | `~/.config/herdr-app/themes/shields.json` |
+| `home/dot_config/repomix/repomix.config.json`   | `~/.config/repomix/repomix.config.json`   |
 | `home/dot_config/starship.toml`                 | `~/.config/starship.toml`                 |
 | `home/dot_config/yt-dlp/config`                 | `~/.config/yt-dlp/config`                 |
 | `home/dot_inputrc`                              | `~/.inputrc`                              |
+| `home/dot_mailrc`                               | `~/.mailrc`                               |
+| `home/dot_npmrc`                                | `~/.npmrc`                                |
+| `home/dot_profile`                              | `~/.profile`                              |
 | `home/dot_ripgreprc`                            | `~/.ripgreprc`                            |
 | `home/dot_tmux.conf`                            | `~/.tmux.conf`                            |
 | `home/dot_vimrc`                                | `~/.vimrc`                                |
+| `home/dot_wgetrc`                               | `~/.wgetrc`                               |
+| `home/private_dot_gnupg/gpg-agent.conf`         | `~/.gnupg/gpg-agent.conf`                 |
+| `home/private_dot_ssh/config`                   | `~/.ssh/config`                           |
 
-`home/.chezmoiignore` installs the Ghostty and Herdr files only on macOS.
+`home/.chezmoiignore` installs the Alacritty, emacs-plus, Ghostty, gpg-agent
+and Herdr files only on macOS. The `private_` directories are installed with
+mode 0700; where `~/.ssh` already exists with another mode, the first apply
+reports the change as a conflict.
 
 Edit the source files and, from this checkout, run:
 
@@ -68,9 +82,12 @@ install the other dotfiles.
 
 Chezmoi is in the base Brewfile module; on an existing machine, install it
 with `brew install chezmoi` before the first preview. `provision.sh` applies
-these files after installing packages. Both it and `make apply` fail if an
-existing file conflicts, including on the first adoption. After reviewing
-`make diff`, resolve the differences in the source files or use:
+these files before installing packages. Both it and `make apply` fail if an
+existing file conflicts, including on the first adoption. Debian starts a new
+account with copies of `/etc/skel/.bashrc` and `/etc/skel/.profile`, so on
+Linux `provision.sh` first removes each one that is still identical to its
+skeleton. After reviewing `make diff`, resolve the differences in the source
+files or use:
 
 ```sh
 chezmoi --source "$PWD" --less-interactive apply
@@ -90,11 +107,11 @@ the guest's credential helper, stays outside chezmoi's managed files.
 
 # SSH keys
 
-`.ssh/config` gives hosts tagged `keychain` or `yubikey` only the ML-KEM and
-sntrup hybrid key exchanges and RSA host keys, and authenticates to each with
-an RSA-4096 key, since the NSA's December 2026 advisory treats 256-bit
-elliptic curves, Ed25519 among them, as broken. Each tag's key applies only
-where its key file exists; other machines keep the defaults.
+`home/private_dot_ssh/config` gives hosts tagged `keychain` or `yubikey` only
+the ML-KEM and sntrup hybrid key exchanges and RSA host keys, and authenticates
+to each with an RSA-4096 key, since the NSA's December 2026 advisory treats
+256-bit elliptic curves, Ed25519 among them, as broken. Each tag's key applies
+only where its key file exists; other machines keep the defaults.
 
 ## Keychain
 
