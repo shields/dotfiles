@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 REPO = Path(__file__).resolve().parents[1]
 CLAUDE_SETTINGS = REPO / ".claude/settings.json"
-CODEX_HOOKS = REPO / ".codex/hooks.json"
+CODEX_HOOKS = REPO / "home/dot_codex/hooks.json"
 
 INTERPRETERS = (
     "/opt/homebrew/bin/python3",
@@ -44,6 +44,10 @@ INTERPRETERS = (
 
 DEPENDENCY_GUARD = ".claude/hooks/dependency_guard.py"
 GIT_GUARD = ".codex/hooks/git_guard.py"
+SOURCES = {
+    DEPENDENCY_GUARD: REPO / "home/dot_claude/hooks/executable_dependency_guard.py",
+    GIT_GUARD: REPO / "home/dot_codex/hooks/git_guard.py",
+}
 
 # Codex runs hook commands with $SHELL -lc; Claude Code uses sh -c.
 SHELLS = (
@@ -140,7 +144,7 @@ class Sandbox:
         for script in (DEPENDENCY_GUARD, GIT_GUARD):
             link = self.home / script
             link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(REPO / script)
+            link.symlink_to(SOURCES[script])
         decoys = root / "decoys"
         decoys.mkdir()
         for name in ("python3", "python3.15", "python"):

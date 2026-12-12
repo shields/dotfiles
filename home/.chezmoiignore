@@ -1,7 +1,13 @@
+**/__pycache__
 {{ if ne .chezmoi.os "darwin" }}
+.agents/skills/transcribe
+.claude/skills/transcribe
 .config/alacritty
 .config/emacs-plus
 .config/ghostty
 .config/herdr-app
 .gnupg
+{{ end }}
+{{ if stat "/etc/cog-gateway" }}
+.codex/rules/no-push.rules
 {{ end }}

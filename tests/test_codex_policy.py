@@ -29,8 +29,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 REPO = Path(__file__).resolve().parents[1]
-HOOK = REPO / ".codex/hooks/git_guard.py"
-RULES = REPO / ".codex/rules"
+HOOK = REPO / "home/dot_codex/hooks/git_guard.py"
+RULES = REPO / "home/dot_codex/rules"
 
 
 @pytest.mark.parametrize(
@@ -1005,17 +1005,20 @@ def test_hook_rejects_missing_heredoc_delimiter(command: str) -> None:
     assert "failed" in decision["permissionDecisionReason"]
 
 
-def test_registered_hook_command() -> None:
+def test_registered_hook_command(tmp_path: Path) -> None:
+    installed = tmp_path / ".codex/hooks/git_guard.py"
+    installed.parent.mkdir(parents=True)
+    installed.symlink_to(HOOK)
     config = cast(
         "dict[str, dict[str, list[dict[str, object]]]]",
-        json.loads((REPO / ".codex/hooks.json").read_text()),
+        json.loads((REPO / "home/dot_codex/hooks.json").read_text()),
     )
     hooks = cast("list[dict[str, str]]", config["hooks"]["PreToolUse"][0]["hooks"])
     command = hooks[0]["command"]
     result = subprocess.run(
         ["/bin/sh", "-c", command],
         input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push"}}),
-        env={**os.environ, "HOME": str(REPO)},
+        env={**os.environ, "HOME": str(tmp_path)},
         text=True,
         capture_output=True,
         check=True,

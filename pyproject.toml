@@ -29,6 +29,10 @@ dev = [
     "ty>=0.0.19",
 ]
 
+[tool.basedpyright]
+# Its default exclusions, plus home/: ruff and ty check the agent hooks there.
+exclude = ["**/node_modules", "**/__pycache__", "**/.*", "home"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Exercises .claude/statusline.sh end to end: each case feeds it the JSON
+# Exercises the status line script end to end: each case feeds it the JSON
 # Claude Code sends and checks the rendered line. The script runs the way
 # Claude Code runs it — by path, under its own #!/bin/bash — with starship
 # and the clock shimmed so the left segment and every countdown are exact,
@@ -30,7 +30,7 @@ from typing import final
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / ".claude" / "statusline.sh"
+SCRIPT = REPO / "home/dot_claude/executable_statusline.sh"
 BOLD = "\x1b[1m"
 NOBOLD = "\x1b[22m"
 HOUR = 3600

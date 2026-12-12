@@ -24,7 +24,7 @@ SHELL_SOURCES = \
 	home/dot_bashrc \
 	home/dot_bash_profile \
 	home/dot_profile \
-	.claude/statusline.sh \
+	home/dot_claude/executable_statusline.sh \
 	provision.sh \
 	provision/cli-tools.sh \
 	provision/linux-system.sh \

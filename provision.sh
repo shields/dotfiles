@@ -75,99 +75,6 @@ modules_persist "$selection_file" "$modules_selection"
 # Brew drops empty HOMEBREW_* variables, so an empty selection is written as none.
 export HOMEBREW_DOTFILES_BREW_MODULES=${modules_selection:-none}
 
-# Tracked dotfiles that configure only this repository.
-repo_only_paths=(
-    .editorconfig .gitignore .prettierignore .ruff.toml
-    .codex/README.md .codex/instructions.md
-    .emacs.d/AGENTS.md .emacs.d/provision.el
-)
-
-# Copy these files.
-copy_paths=(
-    '.*' bin ':(exclude).github' ':(exclude).chezmoi*'
-    ':(exclude).bash_profile'
-    ':(exclude).bashrc'
-    ':(exclude).config/alacritty/alacritty.toml'
-    ':(exclude).config/bat/config'
-    ':(exclude).config/emacs-plus/build.yml'
-    ':(exclude).config/ghostty/config'
-    ':(exclude).config/git/ignore'
-    ':(exclude).config/herdr-app/settings.json'
-    ':(exclude).config/herdr-app/themes/shields.json'
-    ':(exclude).config/repomix/repomix.config.json'
-    ':(exclude).config/starship.toml'
-    ':(exclude).config/yt-dlp/config'
-    ':(exclude).gitconfig'
-    ':(exclude).gnupg/gpg-agent.conf'
-    ':(exclude).iTerm2/shell_integration.zsh'
-    ':(exclude).inputrc'
-    ':(exclude).mailrc'
-    ':(exclude).npmrc'
-    ':(exclude).profile'
-    ':(exclude).ripgreprc'
-    ':(exclude).ssh/config'
-    ':(exclude).tmux.conf'
-    ':(exclude).vimrc'
-    ':(exclude).wgetrc'
-    ':(exclude).zprofile'
-    ':(exclude).zsh.d/eff_short_wordlist_2_0.NOTICE'
-    ':(exclude).zsh.d/eff_short_wordlist_2_0.txt'
-    ':(exclude).zsh.d/gcl.zsh'
-    ':(exclude).zsh.d/wt.zsh'
-    ':(exclude).zshenv'
-    ':(exclude).zshrc'
-)
-for repo_only_path in "${repo_only_paths[@]}"; do
-    copy_paths+=(":(exclude)$repo_only_path")
-done
-case $os in
-macos)
-    copy_paths+=(
-        Library
-    )
-    ;;
-linux)
-    copy_paths+=(
-        ':(exclude).CFUserTextEncoding'
-        ':(exclude).iTerm2/com.googlecode.iterm2.plist'
-        ':(exclude).config/karabiner'
-        ':(exclude)bin/chrome-tabs-to-markdown'
-        ':(exclude)bin/clean_downloads.py'
-        ':(exclude)bin/ssh-keygen-keychain'
-        ':(exclude).agents/skills/transcribe'
-        ':(exclude).claude/skills/transcribe'
-    )
-    ;;
-esac
-git ls-files -z -- "${copy_paths[@]}" | tar --null -cf - -T - | (cd "$HOME" && tar xvf -)
-
-# A home provisioned by an older version of this script may hold copies of these
-# paths. Remove one only if it matches a committed version, so that a file of
-# the user's own stays.
-for repo_only_path in "${repo_only_paths[@]}"; do
-    repo_only_copy=$HOME/$repo_only_path
-    # Under a symlinked directory, the path in $HOME can be the checkout's own file.
-    if [[ ! -f $repo_only_copy || -L $repo_only_copy || $repo_only_copy -ef $repo_only_path ]]; then
-        continue
-    fi
-    repo_only_blob=$(git hash-object -- "$repo_only_copy")
-    repo_only_blobs=$(git log --all --format= --raw --no-abbrev -- "$repo_only_path" | awk '{ print $4 }')
-    if grep -qxF "$repo_only_blob" <<<"$repo_only_blobs"; then
-        rm -- "$repo_only_copy"
-    fi
-done
-
-if [[ $os == linux && -f /etc/cog-gateway ]]; then
-    rm -f "$HOME/.codex/rules/no-push.rules"
-fi
-
-mkdir -p "$HOME/.codex"
-{
-    cat .agents/AGENTS.md
-    printf '\n'
-    cat .codex/instructions.md
-} >"$HOME/.codex/AGENTS.md"
-
 if [[ $os == linux ]]; then
     sudo "$dotfiles_root/provision/linux-system.sh" "$user"
 fi
@@ -257,6 +164,112 @@ brew install chezmoi
 if ! chezmoi --source "$dotfiles_root" --less-interactive --error-on-conflict apply; then
     echo "provision.sh: chezmoi apply failed; run 'make diff' and resolve any conflicts as described in README.md" >&2
     exit 1
+fi
+
+# Tracked dotfiles that configure only this repository.
+repo_only_paths=(
+    .editorconfig .gitignore .prettierignore .ruff.toml
+    .codex/README.md .codex/instructions.md
+    .emacs.d/AGENTS.md .emacs.d/provision.el
+)
+
+# Copy the dotfiles that chezmoi does not manage, right after the ones it does:
+# .claude/settings.json runs hooks that chezmoi installs.
+copy_paths=(
+    '.*' bin ':(exclude).github' ':(exclude).chezmoi*'
+    ':(exclude).agents/AGENTS.md'
+    ':(exclude).agents/skills/bughunt/SKILL.md'
+    ':(exclude).agents/skills/deep-search/SKILL.md'
+    ':(exclude).agents/skills/deep-search/references/known-item.md'
+    ':(exclude).agents/skills/deep-search/references/lost-page.md'
+    ':(exclude).agents/skills/deep-search/references/provenance.md'
+    ':(exclude).agents/skills/deep-search/references/synthesis.md'
+    ':(exclude).agents/skills/transcribe/SKILL.md'
+    ':(exclude).bash_profile'
+    ':(exclude).bashrc'
+    ':(exclude).claude/CLAUDE.md'
+    ':(exclude).claude/hooks/dependency_guard.py'
+    ':(exclude).claude/skills/bughunt'
+    ':(exclude).claude/skills/deep-search'
+    ':(exclude).claude/skills/transcribe'
+    ':(exclude).claude/skills/ty-lsp/.claude-plugin/plugin.json'
+    ':(exclude).claude/skills/ty-lsp/.lsp.json'
+    ':(exclude).claude/statusline.sh'
+    ':(exclude).codex/AGENTS.md'
+    ':(exclude).codex/hooks.json'
+    ':(exclude).codex/hooks/git_guard.py'
+    ':(exclude).codex/rules/no-push.rules'
+    ':(exclude).codex/rules/protect-repositories.rules'
+    ':(exclude).config/alacritty/alacritty.toml'
+    ':(exclude).config/bat/config'
+    ':(exclude).config/emacs-plus/build.yml'
+    ':(exclude).config/ghostty/config'
+    ':(exclude).config/git/ignore'
+    ':(exclude).config/herdr-app/settings.json'
+    ':(exclude).config/herdr-app/themes/shields.json'
+    ':(exclude).config/repomix/repomix.config.json'
+    ':(exclude).config/starship.toml'
+    ':(exclude).config/yt-dlp/config'
+    ':(exclude).gitconfig'
+    ':(exclude).gnupg/gpg-agent.conf'
+    ':(exclude).iTerm2/shell_integration.zsh'
+    ':(exclude).inputrc'
+    ':(exclude).mailrc'
+    ':(exclude).npmrc'
+    ':(exclude).profile'
+    ':(exclude).ripgreprc'
+    ':(exclude).ssh/config'
+    ':(exclude).tmux.conf'
+    ':(exclude).vimrc'
+    ':(exclude).wgetrc'
+    ':(exclude).zprofile'
+    ':(exclude).zsh.d/eff_short_wordlist_2_0.NOTICE'
+    ':(exclude).zsh.d/eff_short_wordlist_2_0.txt'
+    ':(exclude).zsh.d/gcl.zsh'
+    ':(exclude).zsh.d/wt.zsh'
+    ':(exclude).zshenv'
+    ':(exclude).zshrc'
+)
+for repo_only_path in "${repo_only_paths[@]}"; do
+    copy_paths+=(":(exclude)$repo_only_path")
+done
+case $os in
+macos)
+    copy_paths+=(
+        Library
+    )
+    ;;
+linux)
+    copy_paths+=(
+        ':(exclude).CFUserTextEncoding'
+        ':(exclude).iTerm2/com.googlecode.iterm2.plist'
+        ':(exclude).config/karabiner'
+        ':(exclude)bin/chrome-tabs-to-markdown'
+        ':(exclude)bin/clean_downloads.py'
+        ':(exclude)bin/ssh-keygen-keychain'
+    )
+    ;;
+esac
+git ls-files -z -- "${copy_paths[@]}" | tar --null -cf - -T - | (cd "$HOME" && tar xvf -)
+
+# A home provisioned by an older version of this script may hold copies of these
+# paths. Remove one only if it matches a committed version, so that a file of
+# the user's own stays.
+for repo_only_path in "${repo_only_paths[@]}"; do
+    repo_only_copy=$HOME/$repo_only_path
+    # Under a symlinked directory, the path in $HOME can be the checkout's own file.
+    if [[ ! -f $repo_only_copy || -L $repo_only_copy || $repo_only_copy -ef $repo_only_path ]]; then
+        continue
+    fi
+    repo_only_blob=$(git hash-object -- "$repo_only_copy")
+    repo_only_blobs=$(git log --all --format= --raw --no-abbrev -- "$repo_only_path" | awk '{ print $4 }')
+    if grep -qxF "$repo_only_blob" <<<"$repo_only_blobs"; then
+        rm -- "$repo_only_copy"
+    fi
+done
+
+if [[ $os == linux && -f /etc/cog-gateway ]]; then
+    rm -f "$HOME/.codex/rules/no-push.rules"
 fi
 
 # brew bundle finds cargo only on the PATH brew was started with. Without it,

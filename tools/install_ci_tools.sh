@@ -56,7 +56,7 @@ sudo chmod -R go-w /usr/share/zsh
 zsh -fc 'autoload -Uz compaudit; compaudit' || die "zsh completion directories are insecure"
 
 # Homebrew is on the image but not on PATH. Emacs 31, Node 26 and shfmt 3.14 are
-# newer than Ubuntu's or the image's, python@3.15 is where .codex/hooks.json
+# newer than Ubuntu's or the image's, python@3.15 is where home/dot_codex/hooks.json
 # looks for Python, and gitleaks must have `gitleaks dir`.
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_ENV_HINTS=1
 retry "$brew_prefix/bin/brew" install chezmoi emacs gitleaks node python@3.15 shfmt

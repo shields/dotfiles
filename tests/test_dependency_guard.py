@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Exercises .claude/hooks/dependency_guard.py end to end. Edit cases write a
+# Exercises the dependency guard hook end to end. Edit cases write a
 # manifest, feed the hook the PreToolUse payload a real tool call would send,
 # and check whether it asked. The point of the hook is precision, so the
 # negative cases (changes that must stay silent) matter as much as the positive
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
 REPO = Path(__file__).resolve().parents[1]
-HOOK = REPO / ".claude" / "hooks" / "dependency_guard.py"
+HOOK = REPO / "home/dot_claude/hooks/executable_dependency_guard.py"
 
 PYPROJECT = """\
 [project]

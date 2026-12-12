@@ -67,10 +67,11 @@ config, cache and persistent state isolated too (`tests/test_provision.py`).
 
 It installs the remaining dotfiles by piping
 `git ls-files` through `tar` into `$HOME`: `bin/` and every git-tracked path
-starting with `.` (e.g. `.claude/`, `.codex/`), except `.github/`, which holds
-GitHub-specific repository configuration. The copy excludes chezmoi metadata
-and its managed paths, so each path has one installer, and `repo_only_paths`,
-the dotfiles that configure only this repository, such as `.ruff.toml`.
+starting with `.` (e.g. `.claude/settings.json`, `.emacs.d/`), except
+`.github/`, which holds GitHub-specific repository configuration. The copy
+excludes chezmoi metadata and its managed paths, so each path has one
+installer, and `repo_only_paths`, the dotfiles that configure only this
+repository, such as `.ruff.toml`.
 Provisioning deletes an installed copy of one of those only if it matches a
 version committed here. Untracked files
 are not copied by tar. Files are copied, not symlinked, so this repo is the
@@ -175,10 +176,13 @@ Throwaway VMs belong to `cog`, in shields/cog; the README states the contract.
 
 Shared agent instructions live in `.agents/AGENTS.md`. The global
 `~/.claude/CLAUDE.md` imports them with `@../.agents/AGENTS.md` and adds
-Claude-specific instructions. Provisioning concatenates `.agents/AGENTS.md`
-and `.codex/instructions.md` into the global `~/.codex/AGENTS.md`, since Codex
-does not expand `@` imports. Edit those source files to change Codex's
-instructions; the installed file is generated.
+Claude-specific instructions. Chezmoi installs both from the checkout through
+templates in `home/`, and `home/dot_codex/AGENTS.md.tmpl` concatenates
+`.agents/AGENTS.md` and `.codex/instructions.md` into the global
+`~/.codex/AGENTS.md`, since Codex does not expand `@` imports. Edit those
+source files to change Codex's instructions; the installed file is generated.
+`.claude/CLAUDE.md` stays in the checkout because it is also this repository's
+project instructions for Claude Code.
 
 ## Code Style
 

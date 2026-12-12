@@ -82,8 +82,8 @@ category, but copies the money and member prefixes and the `auth` verbs from the
 hook, so a resource that is missing from both passes. CI installs the version
 that `tools/cf-version` pins; bump it by hand.
 
-`provision.sh` copies tracked files into `~/.codex/` and then trusts the hook
-definitions it installed, so `/hooks` shows `git_guard.py` as trusted after a
+Chezmoi installs `home/dot_codex/` into `~/.codex/`, and `provision.sh` then
+trusts the hook definitions installed there, so `/hooks` shows `git_guard.py` as trusted after a
 restart of Codex. Codex skips new or changed hook definitions until they are
 trusted, so a hand edit to `~/.codex/hooks.json` shows up in `/hooks` as modified
 until provisioning runs again or you review it there. Hooks are enabled by
@@ -114,8 +114,8 @@ Code's matcher also looks inside a double-quoted `$(...)` and backticks, which
 the hook does not.
 
 Where `/etc/cog-gateway` exists, the machine is a guest of `cog`'s GitHub
-gateway: the hook lets `git push` through, provisioning removes
-`~/.codex/rules/no-push.rules`, and the gateway decides which branches a push
+gateway: the hook lets `git push` through, chezmoi does not install
+`~/.codex/rules/no-push.rules` and provisioning removes an installed copy, and the gateway decides which branches a push
 may update. A test hides the marker from the hook by setting
 `DOTFILES_GITHUB_GATEWAY_MARKER` to another path; no value lets a push through
 where the marker is missing.

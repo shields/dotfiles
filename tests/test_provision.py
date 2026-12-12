@@ -81,8 +81,6 @@ LINUX_EXCLUDES = (
     "bin/chrome-tabs-to-markdown",
     "bin/clean_downloads.py",
     "bin/ssh-keygen-keychain",
-    ".agents/skills/transcribe",
-    ".claude/skills/transcribe",
 )
 REPO_ONLY = (
     ".editorconfig",
@@ -95,8 +93,26 @@ REPO_ONLY = (
     ".emacs.d/provision.el",
 )
 MANAGED = {
+    ".agents/AGENTS.md",
+    ".agents/skills/bughunt/SKILL.md",
+    ".agents/skills/deep-search/SKILL.md",
+    ".agents/skills/deep-search/references/known-item.md",
+    ".agents/skills/deep-search/references/lost-page.md",
+    ".agents/skills/deep-search/references/provenance.md",
+    ".agents/skills/deep-search/references/synthesis.md",
+    ".agents/skills/transcribe/SKILL.md",
     ".bash_profile",
     ".bashrc",
+    ".claude/CLAUDE.md",
+    ".claude/hooks/dependency_guard.py",
+    ".claude/skills/ty-lsp/.claude-plugin/plugin.json",
+    ".claude/skills/ty-lsp/.lsp.json",
+    ".claude/statusline.sh",
+    ".codex/AGENTS.md",
+    ".codex/hooks.json",
+    ".codex/hooks/git_guard.py",
+    ".codex/rules/no-push.rules",
+    ".codex/rules/protect-repositories.rules",
     ".config/alacritty/alacritty.toml",
     ".config/bat/config",
     ".config/emacs-plus/build.yml",
@@ -127,7 +143,14 @@ MANAGED = {
     ".zshenv",
     ".zshrc",
 }
+MANAGED_SYMLINKS = {
+    f".claude/skills/{skill}": f"../../.agents/skills/{skill}"
+    for skill in ("bughunt", "deep-search", "transcribe")
+}
+# Files that home/'s templates include from the rest of the checkout.
+INCLUDED = (".agents/AGENTS.md", ".claude/CLAUDE.md", ".codex/instructions.md")
 MACOS_ONLY_MANAGED = {
+    ".agents/skills/transcribe/SKILL.md",
     ".config/alacritty/alacritty.toml",
     ".config/emacs-plus/build.yml",
     ".gnupg/gpg-agent.conf",
@@ -140,7 +163,7 @@ BASE_COPY_PATHS = [
     "bin",
     ":(exclude).github",
     ":(exclude).chezmoi*",
-    *(f":(exclude){p}" for p in sorted(MANAGED)),
+    *(f":(exclude){p}" for p in sorted(MANAGED | MANAGED_SYMLINKS.keys())),
 ]
 COPY_PATHS = [*BASE_COPY_PATHS, *(f":(exclude){p}" for p in REPO_ONLY)]
 
@@ -261,7 +284,9 @@ def selected(path: str, os_name: str) -> bool:
     """Which tracked paths each OS copies, written independently of the pathspecs."""
     if path == ".github" or path.startswith(".github/"):
         return False
-    if path.startswith(".chezmoi") or path in MANAGED or path in REPO_ONLY:
+    if path.startswith(".chezmoi") or path in MANAGED | MANAGED_SYMLINKS.keys():
+        return False
+    if path in REPO_ONLY:
         return False
     if os_name == "macos":
         return path.startswith((".", "bin/", "Library/"))
@@ -269,19 +294,12 @@ def selected(path: str, os_name: str) -> bool:
         return False
     excluded = (
         path in {".CFUserTextEncoding", ".iTerm2/com.googlecode.iterm2.plist"}
-        or path.startswith(
-            (
-                ".config/karabiner/",
-                ".agents/skills/transcribe/",
-                ".claude/skills/transcribe/",
-            )
-        )
+        or path.startswith((".config/karabiner/",))
         or path
         in {
             "bin/chrome-tabs-to-markdown",
             "bin/clean_downloads.py",
             "bin/ssh-keygen-keychain",
-            ".claude/skills/transcribe",
         }
     )
     return not excluded
@@ -437,6 +455,7 @@ def test_chezmoi_applies_after_its_package_is_installed() -> None:
 
 def test_copy_uses_git_ls_files_through_tar() -> None:
     assert COPY_COMMAND in TEXT
+    assert find(r"^if ! chezmoi ") < find(r"^git ls-files -z ")
     assert array_items(TEXT, "copy_paths=(") == BASE_COPY_PATHS
     assert array_items(TEXT, "repo_only_paths=(") == list(REPO_ONLY)
     assert "tar cf - -T - bin Library" not in TEXT
@@ -490,6 +509,7 @@ SCRATCH_FILES = {
     ".github/workflows/ci.yml": "",
     ".agents/skills/bughunt/SKILL.md": "",
     ".agents/skills/transcribe/SKILL.md": "",
+    ".claude/settings.json": "",
     "bin/ghfork": "",
     "bin/$": "",
     "bin/chrome-tabs-to-markdown": "",
@@ -510,7 +530,7 @@ def scratch_repo(tmp_path: Path) -> tuple[Path, dict[str, str]]:
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text(content)
     skills = repo / ".claude" / "skills"
-    skills.mkdir(parents=True)
+    skills.mkdir(parents=True, exist_ok=True)
     (skills / "bughunt").symlink_to("../../.agents/skills/bughunt")
     (skills / "transcribe").symlink_to("../../.agents/skills/transcribe")
     # Untracked files must never be copied.
@@ -554,8 +574,7 @@ def test_scratch_repo_linux_copy_drops_every_excluded_path(
     repo, env = scratch_repo
     actual = set(git_ls_files(repo, copy_pathspecs("linux"), env))
     assert actual == {
-        ".agents/skills/bughunt/SKILL.md",
-        ".claude/skills/bughunt",
+        ".claude/settings.json",
         "bin/ghfork",
         "bin/$",
     }
@@ -1066,12 +1085,6 @@ def test_configure_codex_runs_after_registration() -> None:
     assert find(r"add_user_mcp_server playwright") < find(r"configure_codex\.py")
 
 
-def test_codex_instructions_are_generated_into_an_existing_directory() -> None:
-    mkdir = find(r'^mkdir -p "\$HOME/\.codex"$')
-    assert mkdir + 1 == find(r"^\{$")
-    assert '} >"$HOME/.codex/AGENTS.md"' in LINES
-
-
 def test_linux_gets_git_credential_helpers_and_claude_onboarding() -> None:
     credential = find(r"git config --file .*credential")
     guard = find(r"^if \[\[ \$os == linux \]\]; then", find(r"configure_codex\.py"))
@@ -1175,7 +1188,6 @@ QUIET_PIP = " | (grep -v '^Requirement already satisfied:' || true)"
 # The macOS run's commands, in order. Lines may be added between them, but none
 # may change, move or disappear.
 MACOS_SPINE = (
-    "cat .codex/instructions.md",
     'UNAME_MACHINE="$(/usr/bin/uname -m)"',
     'if [[ ${UNAME_MACHINE} == "arm64" ]]; then',
     'HOMEBREW_PREFIX="/opt/homebrew"',
@@ -1549,7 +1561,9 @@ def chezmoi(tmp_path: Path) -> Chezmoi:
     home.mkdir()
     source = tmp_path / "source"
     _ = shutil.copytree(REPO / "home", source / "home")
-    _ = shutil.copyfile(REPO / ".chezmoiroot", source / ".chezmoiroot")
+    for name in (".chezmoiroot", *INCLUDED):
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        _ = shutil.copyfile(REPO / name, source / name)
     _ = (tmp_path / "chezmoi.toml").write_text("")
     shims = tmp_path / "shims"
     shims.mkdir()
@@ -1619,6 +1633,24 @@ def test_enrollment_failure_does_not_install_a_personal_identity(
     assert not (chezmoi.home / ".gitconfig").exists()
 
 
+def managed_files(os_name: str) -> set[str]:
+    expected = MANAGED if os_name == "darwin" else MANAGED - MACOS_ONLY_MANAGED
+    # home/.chezmoiignore leaves this out where cog's gateway marker exists.
+    if Path("/etc/cog-gateway").exists():
+        return expected - {".codex/rules/no-push.rules"}
+    return expected
+
+
+def managed_symlinks(os_name: str) -> dict[str, str]:
+    if os_name == "darwin":
+        return MANAGED_SYMLINKS
+    return {
+        link: target
+        for link, target in MANAGED_SYMLINKS.items()
+        if link != ".claude/skills/transcribe"
+    }
+
+
 @pytest.mark.parametrize("os_name", ["linux", "darwin"])
 def test_apply_owns_only_the_managed_files_and_is_idempotent(
     chezmoi: Chezmoi, os_name: str
@@ -1626,21 +1658,40 @@ def test_apply_owns_only_the_managed_files_and_is_idempotent(
     credentials = chezmoi.home / ".config/git/config"
     credentials.parent.mkdir(parents=True)
     _ = credentials.write_text('[credential "https://github.com"]\n\thelper = test\n')
-    expected = MANAGED if os_name == "darwin" else MANAGED - MACOS_ONLY_MANAGED
+    expected = managed_files(os_name)
+    symlinks = managed_symlinks(os_name)
     managed = chezmoi.run("managed", "--include=files", os_name=os_name)
     assert set(managed.stdout.splitlines()) == expected
+    managed = chezmoi.run("managed", "--include=symlinks", os_name=os_name)
+    assert set(managed.stdout.splitlines()) == symlinks.keys()
     preview = chezmoi.run("diff", os_name=os_name)
     assert ".gitconfig" in preview.stdout
     assert not (chezmoi.home / ".gitconfig").exists()
     _ = chezmoi.run("apply", os_name=os_name)
     installed = expected | {".config/git/config"}
+    entries = list(chezmoi.home.rglob("*"))
     assert {
-        str(p.relative_to(chezmoi.home)) for p in chezmoi.home.rglob("*") if p.is_file()
+        str(p.relative_to(chezmoi.home))
+        for p in entries
+        if p.is_file() and not p.is_symlink()
     } == installed
+    assert {
+        str(p.relative_to(chezmoi.home)): str(p.readlink())
+        for p in entries
+        if p.is_symlink()
+    } == symlinks
+    for link in symlinks:
+        assert (chezmoi.home / link).is_dir()
     # An ignored file whose directory is not ignored leaves the directory behind.
     assert {
-        str(p.relative_to(chezmoi.home)) for p in chezmoi.home.rglob("*") if p.is_dir()
-    } == {str(parent) for name in installed for parent in Path(name).parents[:-1]}
+        str(p.relative_to(chezmoi.home))
+        for p in entries
+        if p.is_dir() and not p.is_symlink()
+    } == {
+        str(parent)
+        for name in installed | symlinks.keys()
+        for parent in Path(name).parents[:-1]
+    }
     for name in expected:
         target = chezmoi.home / name
         source_path = chezmoi.run("source-path", str(target), os_name=os_name)
@@ -1662,6 +1713,51 @@ def test_apply_owns_only_the_managed_files_and_is_idempotent(
         credentials.read_text()
         == '[credential "https://github.com"]\n\thelper = test\n'
     )
+
+
+def test_agent_instructions_are_assembled_from_the_checkout(
+    chezmoi: Chezmoi,
+) -> None:
+    _ = chezmoi.run("apply")
+    shared = (REPO / ".agents/AGENTS.md").read_text()
+    codex = (REPO / ".codex/instructions.md").read_text()
+    assert (chezmoi.home / ".codex/AGENTS.md").read_text() == f"{shared}\n{codex}"
+    assert (chezmoi.home / ".agents/AGENTS.md").read_text() == shared
+    claude = (REPO / ".claude/CLAUDE.md").read_text()
+    assert (chezmoi.home / ".claude/CLAUDE.md").read_text() == claude
+    assert "@../.agents/AGENTS.md" in claude
+
+
+def test_every_template_include_is_copied_into_the_test_source() -> None:
+    includes = {
+        str((REPO / "home" / match[1]).resolve().relative_to(REPO))
+        for template in (REPO / "home").rglob("*.tmpl")
+        for match in re.finditer(r'include "([^"]+)"', template.read_text())
+    }
+    assert includes == set(INCLUDED)
+
+
+@pytest.mark.parametrize(
+    "name", [".claude/statusline.sh", ".claude/hooks/dependency_guard.py"]
+)
+def test_agent_scripts_are_executable(chezmoi: Chezmoi, name: str) -> None:
+    _ = chezmoi.run("apply")
+    assert (chezmoi.home / name).stat().st_mode & 0o777 == 0o755
+
+
+@pytest.mark.parametrize("gateway", [False, True])
+def test_a_gateway_guest_gets_no_push_rule(chezmoi: Chezmoi, *, gateway: bool) -> None:
+    marker = chezmoi.root / "cog-gateway"
+    if gateway:
+        _ = marker.write_text("cloudflare\n")
+    ignore = chezmoi.source / "home/.chezmoiignore"
+    text = ignore.read_text()
+    assert text.count('"/etc/cog-gateway"') == 1
+    _ = ignore.write_text(text.replace("/etc/cog-gateway", str(marker)))
+    rule = chezmoi.home / ".codex/rules/no-push.rules"
+    _ = chezmoi.run("apply")
+    assert rule.exists() != gateway
+    assert (chezmoi.home / ".codex/rules/protect-repositories.rules").exists()
 
 
 def test_source_edits_apply_and_destination_edits_are_protected(
