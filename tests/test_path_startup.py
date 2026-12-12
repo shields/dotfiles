@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-ZSHENV = REPO / ".zshenv"
+ZSHENV = REPO / "home/dot_zshenv"
 PROFILE = REPO / "home/dot_profile"
 INHERITED = "/usr/bin:/bin"
 DARWIN = "darwin25.4.0"

@@ -56,7 +56,7 @@ MOCK
 chmod +x "$MOCKBIN/gh"
 
 PATH="$MOCKBIN:${0:A:h}/../bin:$PATH"
-source "${0:A:h}/../.zsh.d/gcl.zsh"
+source "${0:A:h}/../home/exact_dot_zsh.d/gcl.zsh"
 
 GCL_ROOT="$(mktemp -d)"
 export GCL_ROOT

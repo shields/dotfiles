@@ -63,5 +63,5 @@ def test_generated_zshenv_runs_the_repos_zshenv_first(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     lines = captured.read_text().splitlines()
-    assert shlex.split(lines[0]) == ["source", str(REPO / ".zshenv")]
+    assert shlex.split(lines[0]) == ["source", str(REPO / "home/dot_zshenv")]
     assert any(line.startswith("HISTFILE=") for line in lines[1:])

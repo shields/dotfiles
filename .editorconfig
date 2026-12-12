@@ -26,10 +26,10 @@ indent_size = 4
 indent_style = space
 indent_size = 4
 
-[.zprofile]
+[dot_zprofile]
 indent_style = space
 indent_size = 4
 
-[.zshrc]
+[dot_zshrc]
 indent_style = space
 indent_size = 4

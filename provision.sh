@@ -99,6 +99,7 @@ copy_paths=(
     ':(exclude).config/yt-dlp/config'
     ':(exclude).gitconfig'
     ':(exclude).gnupg/gpg-agent.conf'
+    ':(exclude).iTerm2/shell_integration.zsh'
     ':(exclude).inputrc'
     ':(exclude).mailrc'
     ':(exclude).npmrc'
@@ -108,6 +109,13 @@ copy_paths=(
     ':(exclude).tmux.conf'
     ':(exclude).vimrc'
     ':(exclude).wgetrc'
+    ':(exclude).zprofile'
+    ':(exclude).zsh.d/eff_short_wordlist_2_0.NOTICE'
+    ':(exclude).zsh.d/eff_short_wordlist_2_0.txt'
+    ':(exclude).zsh.d/gcl.zsh'
+    ':(exclude).zsh.d/wt.zsh'
+    ':(exclude).zshenv'
+    ':(exclude).zshrc'
 )
 for repo_only_path in "${repo_only_paths[@]}"; do
     copy_paths+=(":(exclude)$repo_only_path")

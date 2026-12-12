@@ -109,6 +109,7 @@ MANAGED = {
     ".config/yt-dlp/config",
     ".gitconfig",
     ".gnupg/gpg-agent.conf",
+    ".iTerm2/shell_integration.zsh",
     ".inputrc",
     ".mailrc",
     ".npmrc",
@@ -118,6 +119,13 @@ MANAGED = {
     ".tmux.conf",
     ".vimrc",
     ".wgetrc",
+    ".zprofile",
+    ".zsh.d/eff_short_wordlist_2_0.NOTICE",
+    ".zsh.d/eff_short_wordlist_2_0.txt",
+    ".zsh.d/gcl.zsh",
+    ".zsh.d/wt.zsh",
+    ".zshenv",
+    ".zshrc",
 }
 MACOS_ONLY_MANAGED = {
     ".config/alacritty/alacritty.toml",
@@ -451,7 +459,6 @@ def test_copy_selects_the_expected_tracked_files(os_name: str) -> None:
     expected = {path for path in tracked if selected(path, os_name)}
     actual = set(git_ls_files(REPO, copy_pathspecs(os_name)))
     assert actual == expected
-    assert ".zshrc" in actual
     assert ".claude/settings.json" in actual
 
 
@@ -547,8 +554,6 @@ def test_scratch_repo_linux_copy_drops_every_excluded_path(
     repo, env = scratch_repo
     actual = set(git_ls_files(repo, copy_pathspecs("linux"), env))
     assert actual == {
-        ".zshrc",
-        ".iTerm2/shell_integration.zsh",
         ".agents/skills/bughunt/SKILL.md",
         ".claude/skills/bughunt",
         "bin/ghfork",
@@ -1687,6 +1692,30 @@ def test_first_apply_preserves_a_conflicting_existing_file(chezmoi: Chezmoi) -> 
     _ = target.write_text(local)
     assert chezmoi.run("apply", check=False).returncode != 0
     assert target.read_text() == local
+
+
+@pytest.mark.parametrize("applied_before", [False, True])
+def test_apply_keeps_a_file_in_zsh_d_that_it_did_not_install(
+    chezmoi: Chezmoi, *, applied_before: bool
+) -> None:
+    if applied_before:
+        _ = chezmoi.run("apply")
+    stray = chezmoi.home / ".zsh.d/stray.zsh"
+    stray.parent.mkdir(exist_ok=True)
+    _ = stray.write_text("print stray\n")
+    assert chezmoi.run("apply", check=False).returncode != 0
+    assert stray.read_text() == "print stray\n"
+    stray.unlink()
+    _ = chezmoi.run("apply")
+    _ = chezmoi.run("verify")
+
+
+def test_a_module_deleted_from_the_source_leaves_zsh_d(chezmoi: Chezmoi) -> None:
+    _ = chezmoi.run("apply")
+    (chezmoi.source / "home/exact_dot_zsh.d/gcl.zsh").unlink()
+    _ = chezmoi.run("apply")
+    assert not (chezmoi.home / ".zsh.d/gcl.zsh").exists()
+    assert (chezmoi.home / ".zsh.d/wt.zsh").exists()
 
 
 def remove_skeleton_copies(home: Path, skel: Path) -> None:

@@ -96,7 +96,7 @@ TRAPUSR1() { print SIGNAL >> "$ZDOTDIR/events"; }
 }
 
 ZSHRC = f"""
-source {shlex.quote(str(REPO / ".zshrc"))}
+source {shlex.quote(str(REPO / "home/dot_zshrc"))}
 _test_snapshot() {{
     local -A snapshot_comps
     (( ${{+_comps}} )) && snapshot_comps=("${{(@kv)_comps}}")
@@ -164,7 +164,9 @@ class Shell:
         for name in [name for name in self.env if name.startswith("CLAUDE_CODE_USE_")]:
             del self.env[name]
         self.set_ostype(None)
-        (home / ".zsh.d").symlink_to(REPO / ".zsh.d", target_is_directory=True)
+        (home / ".zsh.d").symlink_to(
+            REPO / "home/exact_dot_zsh.d", target_is_directory=True
+        )
         self.write(".oh-my-zsh/lib/base.zsh", BASE_ZSH)
         for name, body in PLUGINS.items():
             self.write(
@@ -485,7 +487,7 @@ def executable(path: Path, content: str) -> None:
 
 def test_missing_omz_libraries_end_startup_with_a_message(shell: Shell) -> None:
     (shell.home / ".oh-my-zsh/lib/base.zsh").unlink()
-    zshrc = shlex.quote(str(REPO / ".zshrc"))
+    zshrc = shlex.quote(str(REPO / "home/dot_zshrc"))
     shell.write(".zshrc", f"source {zshrc}\n{AFTER_ZSHRC}")
     result = shell.run("print -r -- shell-survived")
     assert result.returncode == 0, result.stderr
@@ -1252,7 +1254,7 @@ def test_agents_refuse_a_dangling_cloudflare_token_symlink(
 
 
 def test_sourcing_zshrc_again_replaces_a_leftover_cx_alias(shell: Shell) -> None:
-    zshrc = shlex.quote(str(REPO / ".zshrc"))
+    zshrc = shlex.quote(str(REPO / "home/dot_zshrc"))
     result = shell.run_command(f"alias cx=codex; source {zshrc}; whence -w cx")
     assert result == "cx: function"
 

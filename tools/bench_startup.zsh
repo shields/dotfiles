@@ -80,9 +80,9 @@ typeset -a hyperfine_options=("$@")
 typeset -a candidates
 candidates=("${(@)opt_scripts:#-s}")
 candidates=("${candidates[@]:A}")
-(( ${#candidates[@]} > 0 )) || candidates=("$repo/.zshrc")
-typeset zshenv="$repo/.zshenv"
-typeset zprofile="$repo/.zprofile"
+(( ${#candidates[@]} > 0 )) || candidates=("$repo/home/dot_zshrc")
+typeset zshenv="$repo/home/dot_zshenv"
+typeset zprofile="$repo/home/dot_zprofile"
 typeset candidate
 for candidate in "${candidates[@]}" "$zshenv" "$zprofile"; do
     if [[ ! -r "$candidate" ]]; then

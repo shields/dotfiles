@@ -26,11 +26,11 @@ THROWAWAY_MARKER = "/etc/cog-throwaway"
 GATEWAY_MARKER = "/etc/cog-gateway"
 
 READERS = [
-    (".zshrc", THROWAWAY_MARKER),
-    (".zshrc", GATEWAY_MARKER),
-    (".zshenv", GATEWAY_MARKER),
+    ("home/dot_zshrc", THROWAWAY_MARKER),
+    ("home/dot_zshrc", GATEWAY_MARKER),
+    ("home/dot_zshenv", GATEWAY_MARKER),
     (".claude/statusline.sh", GATEWAY_MARKER),
-    (".zsh.d/wt.zsh", GATEWAY_MARKER),
+    ("home/exact_dot_zsh.d/wt.zsh", GATEWAY_MARKER),
     (".codex/hooks/git_guard.py", GATEWAY_MARKER),
     ("tools/configure_codex.py", THROWAWAY_MARKER),
     ("provision/claude-throwaway-prompts.json", THROWAWAY_MARKER),
@@ -52,7 +52,7 @@ def test_each_reader_names_the_marker_that_cog_writes(reader: str, marker: str) 
 
 
 @pytest.mark.parametrize(
-    "reader", [".zshrc", ".claude/statusline.sh", "bin/review-with"]
+    "reader", ["home/dot_zshrc", ".claude/statusline.sh", "bin/review-with"]
 )
 def test_the_placeholder_token_file_has_one_path(reader: str) -> None:
     path = "$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN"

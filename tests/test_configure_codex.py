@@ -230,7 +230,7 @@ def test_settings_put_worktrees_under_the_given_root() -> None:
 
 
 def test_the_uv_cache_path_is_the_same_in_every_config() -> None:
-    for config in (".zshenv", "provision.sh", ".claude/settings.json"):
+    for config in ("home/dot_zshenv", "provision.sh", ".claude/settings.json"):
         assert UV_CACHE in (REPO / config).read_text()
 
 

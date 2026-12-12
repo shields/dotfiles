@@ -52,6 +52,7 @@ Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 | `home/dot_config/repomix/repomix.config.json`   | `~/.config/repomix/repomix.config.json`   |
 | `home/dot_config/starship.toml`                 | `~/.config/starship.toml`                 |
 | `home/dot_config/yt-dlp/config`                 | `~/.config/yt-dlp/config`                 |
+| `home/dot_iTerm2/shell_integration.zsh`         | `~/.iTerm2/shell_integration.zsh`         |
 | `home/dot_inputrc`                              | `~/.inputrc`                              |
 | `home/dot_mailrc`                               | `~/.mailrc`                               |
 | `home/dot_npmrc`                                | `~/.npmrc`                                |
@@ -60,13 +61,19 @@ Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 | `home/dot_tmux.conf`                            | `~/.tmux.conf`                            |
 | `home/dot_vimrc`                                | `~/.vimrc`                                |
 | `home/dot_wgetrc`                               | `~/.wgetrc`                               |
+| `home/dot_zprofile`                             | `~/.zprofile`                             |
+| `home/dot_zshenv`                               | `~/.zshenv`                               |
+| `home/dot_zshrc`                                | `~/.zshrc`                                |
+| `home/exact_dot_zsh.d/`                         | `~/.zsh.d/`                               |
 | `home/private_dot_gnupg/gpg-agent.conf`         | `~/.gnupg/gpg-agent.conf`                 |
 | `home/private_dot_ssh/config`                   | `~/.ssh/config`                           |
 
 `home/.chezmoiignore` installs the Alacritty, emacs-plus, Ghostty, gpg-agent
-and Herdr files only on macOS. The `private_` directories are installed with
-mode 0700; where `~/.ssh` already exists with another mode, the first apply
-reports the change as a conflict.
+and Herdr files only on macOS. `exact_dot_zsh.d` makes `~/.zsh.d` hold only its
+files: `.zshrc` sources every `*.zsh` there, so apply reports any other file as
+a conflict to remove. The `private_` directories are installed with mode 0700;
+where `~/.ssh` already exists with another mode, the first apply reports the
+change as a conflict.
 
 Edit the source files and, from this checkout, run:
 
@@ -518,7 +525,8 @@ repository and what this repository reads from a VM.
 This repository reads two marker files that `cog` writes in the guest:
 `/etc/cog-throwaway`, whose presence makes the machine a throwaway VM, and
 `/etc/cog-gateway`, one line holding the VM's UUID, or `cloudflare`.
-`.zshrc`, `.zshenv`, `.zsh.d/wt.zsh`, `.codex/hooks/git_guard.py`,
+`home/dot_zshrc`, `home/dot_zshenv`, `home/exact_dot_zsh.d/wt.zsh`,
+`.codex/hooks/git_guard.py`,
 `.claude/statusline.sh`, `tools/configure_codex.py`,
 `provision/claude-throwaway-prompts.json` and `provision.sh` read them, and
 `tests/test_cog_contract.py` checks that each names its marker and that

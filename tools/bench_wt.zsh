@@ -59,7 +59,7 @@ typeset -i argument
 for (( argument = 2; argument <= ${#opt_scripts[@]}; argument += 2 )); do
     scripts+=("${opt_scripts[argument]:A}")
 done
-(( ${#scripts[@]} > 0 )) || scripts=("${${0:A:h}:h}/.zsh.d/wt.zsh")
+(( ${#scripts[@]} > 0 )) || scripts=("${${0:A:h}:h}/home/exact_dot_zsh.d/wt.zsh")
 typeset script
 for script in "${scripts[@]}"; do
     if [[ ! -r "$script" || ! -r "${script:h}/eff_short_wordlist_2_0.txt" ]]; then

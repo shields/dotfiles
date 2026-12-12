@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-SCRIPT="${0:A:h}/../.zsh.d/wt.zsh"
+SCRIPT="${0:A:h}/../home/exact_dot_zsh.d/wt.zsh"
 WORDLIST="${SCRIPT:h}/eff_short_wordlist_2_0.txt"
 TMPBASE="$(mktemp -d)"
 TMPBASE="${TMPBASE:A}"

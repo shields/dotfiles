@@ -17,8 +17,9 @@
 PRETTIER_SOURCES = .
 
 # Shell scripts to lint and format with shellcheck and shfmt. zsh files
-# (.zshrc, .zprofile, .zsh.d/*.zsh, tests/*.zsh) and vendored files
-# (.iTerm2/*) are excluded because neither tool supports zsh.
+# (home/dot_zshrc, home/dot_zshenv, home/dot_zprofile,
+# home/exact_dot_zsh.d/*.zsh, tests/*.zsh) and vendored files
+# (home/dot_iTerm2/*) are excluded because neither tool supports zsh.
 SHELL_SOURCES = \
 	home/dot_bashrc \
 	home/dot_bash_profile \
