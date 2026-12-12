@@ -55,7 +55,10 @@ exit 0
 MOCK
 chmod +x "$MOCKBIN/gh"
 
-PATH="$MOCKBIN:${0:A:h}/../bin:$PATH"
+# gcl runs git-add-upstream from PATH, under the name chezmoi installs it as.
+ln -s "${0:A:h}/../home/bin/executable_git-add-upstream" "$MOCKBIN/git-add-upstream"
+
+PATH="$MOCKBIN:$PATH"
 source "${0:A:h}/../home/exact_dot_zsh.d/gcl.zsh"
 
 GCL_ROOT="$(mktemp -d)"

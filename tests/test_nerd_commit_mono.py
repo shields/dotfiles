@@ -15,7 +15,8 @@
 # fontTools ships no type stubs; the Protocols below stand in for them.
 # pyright: reportMissingTypeStubs=false
 
-# Checks the fonts tools/create_nerd_commit_mono.sh builds into Library/Fonts/
+# Checks the fonts tools/create_nerd_commit_mono.sh builds into
+# home/private_Library/private_Fonts/
 # against their sources in commit-mono/. The patcher must add the Nerd Fonts
 # glyphs at up to two cells wide, as the official CommitMono Nerd Font has
 # them, while leaving the custom Commit Mono build alone: every glyph outside
@@ -51,7 +52,7 @@ if TYPE_CHECKING:
 
 REPO = Path(__file__).resolve().parents[1]
 SOURCE_DIR = REPO / "commit-mono"
-OUTPUT_DIR = REPO / "Library" / "Fonts"
+OUTPUT_DIR = REPO / "home" / "private_Library" / "private_Fonts"
 TOOL = REPO / "tools" / "add_commit_mono_glyph.py"
 FAMILY = "CommitMonoShields Nerd Font"
 
@@ -1349,7 +1350,7 @@ os.execv(sys.executable, [sys.executable, *sys.argv[6:]])
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
-    outputs = list((repo / "Library" / "Fonts").glob("*.otf"))
+    outputs = list((repo / OUTPUT_DIR.relative_to(REPO)).glob("*.otf"))
     assert len(outputs) == 1
     with TTFont(outputs[0]) as font:
         assert set(ADDED_CODEPOINTS) <= set(font.getBestCmap() or {})

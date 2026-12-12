@@ -19,6 +19,7 @@
 
 import json
 import os
+import plistlib
 import re
 import runpy
 import shlex
@@ -27,6 +28,7 @@ import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict, cast
 
 import pytest
 
@@ -78,9 +80,6 @@ LINUX_EXCLUDES = (
     ".CFUserTextEncoding",
     ".iTerm2/com.googlecode.iterm2.plist",
     ".config/karabiner",
-    "bin/chrome-tabs-to-markdown",
-    "bin/clean_downloads.py",
-    "bin/ssh-keygen-keychain",
 )
 REPO_ONLY = (
     ".editorconfig",
@@ -167,6 +166,26 @@ MANAGED = {
     ".zsh.d/wt.zsh",
     ".zshenv",
     ".zshrc",
+    "Library/Application Support/desktoppr/navy_blue.png",
+    "Library/Fonts/CommitMonoShieldsNerdFont-Bold.otf",
+    "Library/Fonts/CommitMonoShieldsNerdFont-BoldItalic.otf",
+    "Library/Fonts/CommitMonoShieldsNerdFont-Italic.otf",
+    "Library/Fonts/CommitMonoShieldsNerdFont-Regular.otf",
+    "Library/Keyboard Layouts/Shields.keylayout",
+    "Library/LaunchAgents/com.msrl.dotfiles.clean-downloads.plist",
+    "Library/LaunchAgents/com.msrl.dotfiles.docker-prune.plist",
+    "Library/LaunchAgents/com.msrl.dotfiles.ssh-add.plist",
+    "Library/LaunchAgents/com.msrl.emacs.plist",
+    "bin/$",
+    "bin/chrome-tabs-to-markdown",
+    "bin/clean_downloads.py",
+    "bin/docker-prune",
+    "bin/ghfork",
+    "bin/git-add-upstream",
+    "bin/pager",
+    "bin/review-with",
+    "bin/ssh-keygen-keychain",
+    "bin/zpl-print",
 }
 MANAGED_SYMLINKS = {
     f".claude/skills/{skill}": f"../../.agents/skills/{skill}"
@@ -178,14 +197,26 @@ MACOS_ONLY_MANAGED = {
     ".agents/skills/transcribe/SKILL.md",
     ".config/alacritty/alacritty.toml",
     ".config/emacs-plus/build.yml",
-    ".gnupg/gpg-agent.conf",
     ".config/ghostty/config",
     ".config/herdr-app/settings.json",
     ".config/herdr-app/themes/shields.json",
+    ".gnupg/gpg-agent.conf",
+    "Library/Application Support/desktoppr/navy_blue.png",
+    "Library/Fonts/CommitMonoShieldsNerdFont-Bold.otf",
+    "Library/Fonts/CommitMonoShieldsNerdFont-BoldItalic.otf",
+    "Library/Fonts/CommitMonoShieldsNerdFont-Italic.otf",
+    "Library/Fonts/CommitMonoShieldsNerdFont-Regular.otf",
+    "Library/Keyboard Layouts/Shields.keylayout",
+    "Library/LaunchAgents/com.msrl.dotfiles.clean-downloads.plist",
+    "Library/LaunchAgents/com.msrl.dotfiles.docker-prune.plist",
+    "Library/LaunchAgents/com.msrl.dotfiles.ssh-add.plist",
+    "Library/LaunchAgents/com.msrl.emacs.plist",
+    "bin/chrome-tabs-to-markdown",
+    "bin/clean_downloads.py",
+    "bin/ssh-keygen-keychain",
 }
 BASE_COPY_PATHS = [
     ".*",
-    "bin",
     ":(exclude).github",
     ":(exclude).chezmoi*",
     *(f":(exclude){p}" for p in sorted(MANAGED | MANAGED_SYMLINKS.keys())),
@@ -314,19 +345,13 @@ def selected(path: str, os_name: str) -> bool:
     if path in REPO_ONLY:
         return False
     if os_name == "macos":
-        return path.startswith((".", "bin/", "Library/"))
-    if not path.startswith((".", "bin/")):
+        return path.startswith((".", "Library/"))
+    if not path.startswith("."):
         return False
-    excluded = (
-        path in {".CFUserTextEncoding", ".iTerm2/com.googlecode.iterm2.plist"}
-        or path.startswith((".config/karabiner/",))
-        or path
-        in {
-            "bin/chrome-tabs-to-markdown",
-            "bin/clean_downloads.py",
-            "bin/ssh-keygen-keychain",
-        }
-    )
+    excluded = path in {
+        ".CFUserTextEncoding",
+        ".iTerm2/com.googlecode.iterm2.plist",
+    } or path.startswith(".config/karabiner/")
     return not excluded
 
 
@@ -431,7 +456,7 @@ def test_macos_functions_are_called_in_the_original_order() -> None:
     oh_my_zsh = find(r"Oh My Zsh installation")
     assert emudhra < find(r"^# Install Homebrew") < analytics
     assert analytics < preflight < oh_my_zsh < xcode
-    assert find(r"^\s+bin/docker-prune$") < xcode
+    assert find(r'^\s+"\$HOME/bin/docker-prune"$') < xcode
     assert login_shell == xcode + 1
     assert find(r"^\s+macos_emudhra_workaround$", emudhra + 1) == login_shell + 1
     assert model_pricing == login_shell + 2
@@ -510,7 +535,7 @@ def test_linux_copy_has_no_macos_files_and_macos_copy_has_library() -> None:
     linux = git_ls_files(REPO, copy_pathspecs("linux"))
     macos = git_ls_files(REPO, copy_pathspecs("macos"))
     assert not any(path.startswith("Library/") for path in linux)
-    assert any(path.startswith("Library/Fonts/") for path in macos)
+    assert any(path.startswith("Library/Preferences/") for path in macos)
     assert set(linux) <= set(macos)
 
 
@@ -535,12 +560,8 @@ SCRATCH_FILES = {
     ".agents/skills/bughunt/SKILL.md": "",
     ".agents/skills/transcribe/SKILL.md": "",
     ".claude/settings.json": "",
-    "bin/ghfork": "",
-    "bin/$": "",
-    "bin/chrome-tabs-to-markdown": "",
-    "bin/clean_downloads.py": "",
-    "bin/ssh-keygen-keychain": "",
-    "Library/Fonts/f.otf": "",
+    ".scratch/$": "",
+    "Library/Preferences/p.plist": "",
     "Library/Application Support/with space.txt": "",
     "README.md": "",
     "tools/stage.sh": "",
@@ -559,7 +580,7 @@ def scratch_repo(tmp_path: Path) -> tuple[Path, dict[str, str]]:
     (skills / "bughunt").symlink_to("../../.agents/skills/bughunt")
     (skills / "transcribe").symlink_to("../../.agents/skills/transcribe")
     # Untracked files must never be copied.
-    _ = (repo / "bin" / "scratch-untracked").write_text("")
+    _ = (repo / "Library" / "scratch-untracked").write_text("")
     env = {
         "PATH": os.environ["PATH"],
         "HOME": str(tmp_path),
@@ -585,9 +606,9 @@ def test_scratch_repo_macos_copy_matches_the_independent_selection(
     tracked = git_ls_files(repo, [], env)
     actual = set(git_ls_files(repo, copy_pathspecs("macos"), env))
     assert actual == {path for path in tracked if selected(path, "macos")}
-    assert "bin/scratch-untracked" not in actual
+    assert "Library/scratch-untracked" not in actual
     assert ".github/renovate.json5" not in actual
-    assert {"bin/$", "Library/Application Support/with space.txt"} <= actual
+    assert {".scratch/$", "Library/Application Support/with space.txt"} <= actual
     assert ".config/karabiner/karabiner.json" in actual
     # iTerm2 loads its settings from ~/.iTerm2 where that is its custom folder.
     assert ".iTerm2/com.googlecode.iterm2.plist" in actual
@@ -600,8 +621,7 @@ def test_scratch_repo_linux_copy_drops_every_excluded_path(
     actual = set(git_ls_files(repo, copy_pathspecs("linux"), env))
     assert actual == {
         ".claude/settings.json",
-        "bin/ghfork",
-        "bin/$",
+        ".scratch/$",
     }
 
 
@@ -831,7 +851,7 @@ def test_bundle_steps_and_comment() -> None:
     assert "brew upgrade --formula" not in TEXT
     assert find(r"^uv cache prune") > bundle
     assert LINES[find(r"^go clean -modcache")] == "go clean -modcache"
-    assert find(r"^\s+bin/docker-prune$") > find(r"^go clean -modcache")
+    assert find(r'^\s+"\$HOME/bin/docker-prune"$') > find(r"^go clean -modcache")
 
 
 def test_toolchains_and_the_bun_cache_are_pruned_on_dev_only() -> None:
@@ -989,9 +1009,9 @@ def test_the_image_build_keeps_homebrew_downloads_and_other_runs_prune_them() ->
 
 
 def test_docker_prune_runs_only_on_macos() -> None:
-    prune = find(r"^\s+bin/docker-prune$")
+    prune = find(r'^\s+"\$HOME/bin/docker-prune"$')
     assert openers(prune)[:1] == [MACOS_GUARD]
-    assert sum("bin/docker-prune" in line for _, line in code_lines()) == 1
+    assert sum('"$HOME/bin/docker-prune"' in line for _, line in code_lines()) == 1
 
 
 def test_the_plugin_tools_come_from_the_modules_that_update_them() -> None:
@@ -1248,7 +1268,7 @@ MACOS_SPINE = (
     "go clean -modcache",
     "rustup_prune_toolchains 30",
     "bun pm cache rm",
-    "bin/docker-prune",
+    '"$HOME/bin/docker-prune"',
     "macos_xcode",
     "macos_login_shell",
     "export PIP_DISABLE_PIP_VERSION_CHECK=1",
@@ -1309,7 +1329,7 @@ MACOS_SH_PLAIN_COMMANDS = (
         'find "$HOME/.cupertino" -maxdepth 1 -type f '
         "-name '*.backup-*' -ctime +7 -delete"
     ),
-    "launchctl bootstrap gui/$UID",
+    'launchctl bootstrap "gui/$UID" "$HOME/Library/LaunchAgents/$agent_label.plist"',
 )
 
 
@@ -1724,7 +1744,14 @@ def test_apply_owns_only_the_managed_files_and_is_idempotent(
         if source.suffix != ".tmpl":
             assert target.read_bytes() == source.read_bytes()
         assert not target.is_symlink()
-    for private in (".ssh", ".gnupg"):
+    for private in (
+        ".ssh",
+        ".gnupg",
+        "Library",
+        "Library/Application Support",
+        "Library/Fonts",
+        "Library/Keyboard Layouts",
+    ):
         if (chezmoi.home / private).exists():
             assert (chezmoi.home / private).stat().st_mode & 0o777 == 0o700
     modified = {name: (chezmoi.home / name).stat().st_mtime_ns for name in expected}
@@ -1763,11 +1790,43 @@ def test_every_template_include_is_copied_into_the_test_source() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", [".claude/statusline.sh", ".claude/hooks/dependency_guard.py"]
+    "name",
+    [
+        ".claude/statusline.sh",
+        ".claude/hooks/dependency_guard.py",
+        *sorted(name for name in MANAGED if name.startswith("bin/")),
+    ],
 )
-def test_agent_scripts_are_executable(chezmoi: Chezmoi, name: str) -> None:
-    _ = chezmoi.run("apply")
+def test_scripts_are_executable(chezmoi: Chezmoi, name: str) -> None:
+    _ = chezmoi.run("apply", os_name="darwin")
     assert (chezmoi.home / name).stat().st_mode & 0o777 == 0o755
+
+
+class LaunchAgent(TypedDict):
+    Label: str
+    ProgramArguments: list[str]
+    StandardOutPath: str
+    StandardErrorPath: str
+
+
+def test_launch_agents_run_what_chezmoi_installs(chezmoi: Chezmoi) -> None:
+    _ = chezmoi.run("apply", os_name="darwin")
+    agents = sorted((chezmoi.home / "Library/LaunchAgents").iterdir())
+    assert [agent.name for agent in agents] == [
+        "com.msrl.dotfiles.clean-downloads.plist",
+        "com.msrl.dotfiles.docker-prune.plist",
+        "com.msrl.dotfiles.ssh-add.plist",
+        "com.msrl.emacs.plist",
+    ]
+    for agent in agents:
+        definition = cast("LaunchAgent", plistlib.loads(agent.read_bytes()))
+        assert definition["Label"] == agent.name.removesuffix(".plist")
+        program = Path(definition["ProgramArguments"][0])
+        if program.parent not in {Path("/usr/bin"), Path("/opt/homebrew/bin")}:
+            assert program.parent == chezmoi.home / "bin"
+            assert os.access(program, os.X_OK)
+        for log in (definition["StandardOutPath"], definition["StandardErrorPath"]):
+            assert Path(log).parent == chezmoi.home / "Library/Logs"
 
 
 @pytest.mark.parametrize("gateway", [False, True])

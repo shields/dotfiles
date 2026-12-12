@@ -31,6 +31,6 @@ icc_bytes[24:36] = b"\x00" * 12
 # the script writes the committed PNG regardless of the current directory.
 output_path = (
     Path(__file__).resolve().parent.parent
-    / "Library/Application Support/desktoppr/navy_blue.png"
+    / "home/private_Library/private_Application Support/desktoppr/navy_blue.png"
 )
 img.save(output_path, icc_profile=icc_bytes)

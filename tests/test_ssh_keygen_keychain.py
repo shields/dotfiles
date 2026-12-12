@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "bin/ssh-keygen-keychain"
+SCRIPT = REPO / "home/bin/executable_ssh-keygen-keychain"
 
 # Stands in for Apple's ssh-add: it proves that the passphrase the askpass
 # helper gives decrypts the key, and records it so the test can check that it

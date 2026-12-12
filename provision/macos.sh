@@ -324,6 +324,15 @@ macos_finish() {
     # clean_downloads.py to work.
     python3 -c "import os; os.listdir(os.path.expanduser('~/Downloads'))"
 
-    # Reload launchd config.
-    launchctl bootstrap gui/$UID
+    # A loaded agent keeps the definition it was loaded with until the next
+    # login, since booting it out to reload it would end the Emacs daemon's
+    # session.
+    local agent_source agent_label
+    for agent_source in home/private_Library/LaunchAgents/*.plist.tmpl; do
+        agent_label=${agent_source##*/}
+        agent_label=${agent_label%.plist.tmpl}
+        if ! launchctl print "gui/$UID/$agent_label" >/dev/null 2>&1; then
+            launchctl bootstrap "gui/$UID" "$HOME/Library/LaunchAgents/$agent_label.plist"
+        fi
+    done
 }

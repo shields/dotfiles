@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!--
-Copyright © 2025 Michael Shields
+Copyright © 2025-2026 Michael Shields
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@ limitations under the License.
     
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/shields/bin/clean_downloads.py</string>
+        <string>{{ .chezmoi.homeDir }}/bin/clean_downloads.py</string>
     </array>
     
     <key>StartCalendarInterval</key>
@@ -36,10 +36,10 @@ limitations under the License.
     </dict>
     
     <key>StandardOutPath</key>
-    <string>/Users/shields/Library/Logs/com.msrl.dotfiles.clean-downloads.out</string>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/com.msrl.dotfiles.clean-downloads.out</string>
     
     <key>StandardErrorPath</key>
-    <string>/Users/shields/Library/Logs/com.msrl.dotfiles.clean-downloads.err</string>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/com.msrl.dotfiles.clean-downloads.err</string>
     
     <key>RunAtLoad</key>
     <false/>

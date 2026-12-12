@@ -35,10 +35,10 @@ every ssh uses.
     </array>
 
     <key>StandardOutPath</key>
-    <string>/Users/shields/Library/Logs/com.msrl.dotfiles.ssh-add.out</string>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/com.msrl.dotfiles.ssh-add.out</string>
 
     <key>StandardErrorPath</key>
-    <string>/Users/shields/Library/Logs/com.msrl.dotfiles.ssh-add.err</string>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/com.msrl.dotfiles.ssh-add.err</string>
 
     <key>RunAtLoad</key>
     <true/>

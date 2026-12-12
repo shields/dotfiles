@@ -26,7 +26,7 @@ from typing import TypedDict, cast
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "bin/review-with"
+SCRIPT = REPO / "home/bin/executable_review-with"
 TIMEOUT = 60
 
 FAKE_CLAUDE = """#!/bin/sh

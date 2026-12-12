@@ -28,7 +28,9 @@ ITERM2_PREFS = REPO / ".iTerm2/com.googlecode.iterm2.plist"
 GHOSTTY_CONFIG = REPO / "home/dot_config/ghostty/config"
 HERDR_SETTINGS = REPO / "home/dot_config/herdr-app/settings.json"
 HERDR_THEME = REPO / "home/dot_config/herdr-app/themes/shields.json"
-REGULAR_FONT = REPO / "Library/Fonts/CommitMonoShieldsNerdFont-Regular.otf"
+REGULAR_FONT = (
+    REPO / "home/private_Library/private_Fonts/CommitMonoShieldsNerdFont-Regular.otf"
+)
 
 ITERM2_TO_GHOSTTY = {
     "Background Color": "background",

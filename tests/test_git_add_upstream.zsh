@@ -15,7 +15,7 @@ set -euo pipefail
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-SCRIPT="${0:A:h}/../bin/git-add-upstream"
+SCRIPT="${0:A:h}/../home/bin/executable_git-add-upstream"
 TMPBASE="$(mktemp -d)"
 trap 'rm -rf "$TMPBASE"' EXIT
 

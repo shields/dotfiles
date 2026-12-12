@@ -39,7 +39,8 @@ limitations under the License.
   `.prettierignore` list. A Prettier bump that changes the output fails CI until
   `make fmt` is run.
 - **Fonts**: `tools/create_nerd_commit_mono.sh` rebuilds the Nerd Font in
-  `Library/Fonts/` from `commit-mono/` (checked by `make test`)
+  `home/private_Library/private_Fonts/` from `commit-mono/` (checked by
+  `make test`)
 - **Benchmark**: `make bench` times `wt` with hyperfine in a throwaway repo;
   `zsh tools/bench_wt.zsh --rc` adds the interactive shell's chpwd hooks, and
   repeated `-s` compares implementations
@@ -68,8 +69,8 @@ they describe and set up. Test rendered output in temporary homes with chezmoi's
 config, cache and persistent state isolated too (`tests/test_provision.py`).
 
 It installs the remaining dotfiles by piping
-`git ls-files` through `tar` into `$HOME`: `bin/` and every git-tracked path
-starting with `.` (e.g. `.claude/settings.json`, `.config/karabiner/`), except
+`git ls-files` through `tar` into `$HOME`: every git-tracked path starting
+with `.` (e.g. `.claude/settings.json`, `.config/karabiner/`), except
 `.github/`, which holds GitHub-specific repository configuration. The copy
 excludes chezmoi metadata and its managed paths, so each path has one
 installer, and `repo_only_paths`, the dotfiles that configure only this
@@ -80,7 +81,8 @@ are not copied by tar. Files are copied, not symlinked, so this repo is the
 source of truth; edits take effect after `make apply` for the chezmoi files or
 `./provision.sh` for the rest.
 
-- macOS also copies `Library/`.
+- macOS also copies `Library/`, which holds the settings that applications
+  rewrite and that chezmoi would therefore report as conflicts.
 - Linux leaves out the files that only a Mac can use. For the tar copy the list
   is `copy_paths` in `provision.sh`, and for chezmoi it is
   `home/.chezmoiignore`. `tests/test_provision.py` checks both, so a new

@@ -9,6 +9,10 @@
 .config/ghostty
 .config/herdr-app
 .gnupg
+Library
+bin/chrome-tabs-to-markdown
+bin/clean_downloads.py
+bin/ssh-keygen-keychain
 {{ end }}
 {{ if stat "/etc/cog-gateway" }}
 .codex/rules/no-push.rules

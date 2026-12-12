@@ -54,7 +54,11 @@ def test_each_reader_names_the_marker_that_cog_writes(reader: str, marker: str) 
 
 @pytest.mark.parametrize(
     "reader",
-    ["home/dot_zshrc", "home/dot_claude/executable_statusline.sh", "bin/review-with"],
+    [
+        "home/dot_zshrc",
+        "home/dot_claude/executable_statusline.sh",
+        "home/bin/executable_review-with",
+    ],
 )
 def test_the_placeholder_token_file_has_one_path(reader: str) -> None:
     path = "$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN"

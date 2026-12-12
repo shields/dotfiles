@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-SCRIPT="${0:A:h}/../bin/ghfork"
+SCRIPT="${0:A:h}/../home/bin/executable_ghfork"
 TMPBASE="$(mktemp -d)"
 trap 'rm -rf "$TMPBASE"' EXIT
 

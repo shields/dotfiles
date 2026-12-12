@@ -24,7 +24,7 @@ limitations under the License.
 
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/shields/bin/docker-prune</string>
+        <string>{{ .chezmoi.homeDir }}/bin/docker-prune</string>
     </array>
 
     <key>StartCalendarInterval</key>
@@ -36,10 +36,10 @@ limitations under the License.
     </dict>
 
     <key>StandardOutPath</key>
-    <string>/Users/shields/Library/Logs/com.msrl.dotfiles.docker-prune.out</string>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/com.msrl.dotfiles.docker-prune.out</string>
 
     <key>StandardErrorPath</key>
-    <string>/Users/shields/Library/Logs/com.msrl.dotfiles.docker-prune.err</string>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/com.msrl.dotfiles.docker-prune.err</string>
 
     <key>RunAtLoad</key>
     <false/>

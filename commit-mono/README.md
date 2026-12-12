@@ -19,8 +19,9 @@ limitations under the License.
 The four OTFs here are generated at <https://commitmono.com/> ("07 Customize",
 then "Download custom for dev") from the settings in `custom-settings.json`,
 which the site writes into the zip. `tools/create_nerd_commit_mono.sh` patches
-them into the "CommitMonoShields Nerd Font" in `Library/Fonts/`, and
-`tests/test_nerd_commit_mono.py` checks the result.
+them into the "CommitMonoShields Nerd Font" in
+`home/private_Library/private_Fonts/`, and `tests/test_nerd_commit_mono.py`
+checks the result.
 
 ## Added glyphs
 
@@ -31,7 +32,7 @@ as iTerm2. `tools/add_commit_mono_glyph.py` runs after the patcher. Each glyph
 has Commit Mono's 600-unit advance, and the existing glyphs, line metrics, and
 OpenType substitutions are preserved. `tests/test_nerd_commit_mono.py` runs the
 tool on the source OTFs and requires the result to match the glyphs in
-`Library/Fonts/`, so after changing the tool, rerun
+`home/private_Library/private_Fonts/`, so after changing the tool, rerun
 `tools/create_nerd_commit_mono.sh` (it needs Docker) and commit the fonts.
 
 ### Double oblique hyphen

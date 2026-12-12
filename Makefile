@@ -34,13 +34,14 @@ SHELL_SOURCES = \
 	tools/create_nerd_commit_mono.sh \
 	tools/install_ci_tools.sh \
 	tools/stage_tree.sh \
-	bin/$$ \
-	bin/docker-prune \
-	bin/ghfork \
-	bin/git-add-upstream \
-	bin/pager \
-	bin/review-with \
-	bin/ssh-keygen-keychain
+	home/bin/executable_$$ \
+	home/bin/executable_docker-prune \
+	home/bin/executable_ghfork \
+	home/bin/executable_git-add-upstream \
+	home/bin/executable_pager \
+	home/bin/executable_review-with \
+	home/bin/executable_ssh-keygen-keychain \
+	home/bin/executable_zpl-print
 
 build:
 	bun run tsc --noEmit

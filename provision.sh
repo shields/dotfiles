@@ -177,7 +177,7 @@ repo_only_paths=(
 # Copy the dotfiles that chezmoi does not manage, right after the ones it does:
 # .claude/settings.json runs hooks that chezmoi installs.
 copy_paths=(
-    '.*' bin ':(exclude).github' ':(exclude).chezmoi*'
+    '.*' ':(exclude).github' ':(exclude).chezmoi*'
     ':(exclude).agents/AGENTS.md'
     ':(exclude).agents/skills/bughunt/SKILL.md'
     ':(exclude).agents/skills/deep-search/SKILL.md'
@@ -255,6 +255,26 @@ copy_paths=(
     ':(exclude).zsh.d/wt.zsh'
     ':(exclude).zshenv'
     ':(exclude).zshrc'
+    ':(exclude)Library/Application Support/desktoppr/navy_blue.png'
+    ':(exclude)Library/Fonts/CommitMonoShieldsNerdFont-Bold.otf'
+    ':(exclude)Library/Fonts/CommitMonoShieldsNerdFont-BoldItalic.otf'
+    ':(exclude)Library/Fonts/CommitMonoShieldsNerdFont-Italic.otf'
+    ':(exclude)Library/Fonts/CommitMonoShieldsNerdFont-Regular.otf'
+    ':(exclude)Library/Keyboard Layouts/Shields.keylayout'
+    ':(exclude)Library/LaunchAgents/com.msrl.dotfiles.clean-downloads.plist'
+    ':(exclude)Library/LaunchAgents/com.msrl.dotfiles.docker-prune.plist'
+    ':(exclude)Library/LaunchAgents/com.msrl.dotfiles.ssh-add.plist'
+    ':(exclude)Library/LaunchAgents/com.msrl.emacs.plist'
+    ':(exclude)bin/$'
+    ':(exclude)bin/chrome-tabs-to-markdown'
+    ':(exclude)bin/clean_downloads.py'
+    ':(exclude)bin/docker-prune'
+    ':(exclude)bin/ghfork'
+    ':(exclude)bin/git-add-upstream'
+    ':(exclude)bin/pager'
+    ':(exclude)bin/review-with'
+    ':(exclude)bin/ssh-keygen-keychain'
+    ':(exclude)bin/zpl-print'
 )
 for repo_only_path in "${repo_only_paths[@]}"; do
     copy_paths+=(":(exclude)$repo_only_path")
@@ -270,9 +290,6 @@ linux)
         ':(exclude).CFUserTextEncoding'
         ':(exclude).iTerm2/com.googlecode.iterm2.plist'
         ':(exclude).config/karabiner'
-        ':(exclude)bin/chrome-tabs-to-markdown'
-        ':(exclude)bin/clean_downloads.py'
-        ':(exclude)bin/ssh-keygen-keychain'
     )
     ;;
 esac
@@ -370,8 +387,8 @@ fi
 
 if [[ $os == macos ]]; then
     # On Linux, /var/run/docker.sock can exist without the user being able to
-    # use it, which bin/docker-prune's socket check cannot tell.
-    bin/docker-prune
+    # use it, which docker-prune's socket check cannot tell.
+    "$HOME/bin/docker-prune"
     macos_xcode
     macos_login_shell
     macos_emudhra_workaround

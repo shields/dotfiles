@@ -1011,7 +1011,7 @@ print(json.dumps([env['LESS'], env['LESSCHARSET'], sys.argv[1:], sys.stdin.read(
     args = ["-R", "-S", "file with spaces.txt"]
     content = SAMPLE + "\x1b[31mcolored\x1b[0m\n"
     result = subprocess.run(
-        [str(REPO / "bin/pager"), *args],
+        [str(REPO / "home/bin/executable_pager"), *args],
         env=os.environ
         | {
             "LESSCHARSET": "latin1",

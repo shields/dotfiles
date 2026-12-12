@@ -37,62 +37,67 @@ Many preferences can be translated to `defaults write` settings using
 
 Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 
-| Source                                                 | Installed file                            |
-| ------------------------------------------------------ | ----------------------------------------- |
-| `home/dot_gitconfig.tmpl`                              | `~/.gitconfig`                            |
-| `home/dot_agents/AGENTS.md.tmpl`                       | `~/.agents/AGENTS.md`                     |
-| `home/dot_agents/skills/`                              | `~/.agents/skills/`                       |
-| `home/dot_bash_profile`                                | `~/.bash_profile`                         |
-| `home/dot_bashrc`                                      | `~/.bashrc`                               |
-| `home/dot_claude/CLAUDE.md.tmpl`                       | `~/.claude/CLAUDE.md`                     |
-| `home/dot_claude/executable_statusline.sh`             | `~/.claude/statusline.sh`                 |
-| `home/dot_claude/hooks/executable_dependency_guard.py` | `~/.claude/hooks/dependency_guard.py`     |
-| `home/dot_claude/skills/`                              | `~/.claude/skills/`                       |
-| `home/dot_codex/AGENTS.md.tmpl`                        | `~/.codex/AGENTS.md`                      |
-| `home/dot_codex/hooks.json`                            | `~/.codex/hooks.json`                     |
-| `home/dot_codex/hooks/git_guard.py`                    | `~/.codex/hooks/git_guard.py`             |
-| `home/dot_codex/rules/`                                | `~/.codex/rules/`                         |
-| `home/dot_config/alacritty/alacritty.toml`             | `~/.config/alacritty/alacritty.toml`      |
-| `home/dot_config/bat/config`                           | `~/.config/bat/config`                    |
-| `home/dot_config/emacs-plus/build.yml`                 | `~/.config/emacs-plus/build.yml`          |
-| `home/dot_config/ghostty/config`                       | `~/.config/ghostty/config`                |
-| `home/dot_config/git/ignore`                           | `~/.config/git/ignore`                    |
-| `home/dot_config/herdr-app/settings.json`              | `~/.config/herdr-app/settings.json`       |
-| `home/dot_config/herdr-app/themes/shields.json`        | `~/.config/herdr-app/themes/shields.json` |
-| `home/dot_config/repomix/repomix.config.json`          | `~/.config/repomix/repomix.config.json`   |
-| `home/dot_config/starship.toml`                        | `~/.config/starship.toml`                 |
-| `home/dot_config/yt-dlp/config`                        | `~/.config/yt-dlp/config`                 |
-| `home/dot_emacs.d/early-init.el`                       | `~/.emacs.d/early-init.el`                |
-| `home/dot_emacs.d/init.el`                             | `~/.emacs.d/init.el`                      |
-| `home/dot_emacs.d/lisp/`                               | `~/.emacs.d/lisp/`                        |
-| `home/dot_emacs.d/shields-theme.el`                    | `~/.emacs.d/shields-theme.el`             |
-| `home/dot_iTerm2/shell_integration.zsh`                | `~/.iTerm2/shell_integration.zsh`         |
-| `home/dot_inputrc`                                     | `~/.inputrc`                              |
-| `home/dot_mailrc`                                      | `~/.mailrc`                               |
-| `home/dot_npmrc`                                       | `~/.npmrc`                                |
-| `home/dot_profile`                                     | `~/.profile`                              |
-| `home/dot_ripgreprc`                                   | `~/.ripgreprc`                            |
-| `home/dot_tmux.conf`                                   | `~/.tmux.conf`                            |
-| `home/dot_vimrc`                                       | `~/.vimrc`                                |
-| `home/dot_wgetrc`                                      | `~/.wgetrc`                               |
-| `home/dot_zprofile`                                    | `~/.zprofile`                             |
-| `home/dot_zshenv`                                      | `~/.zshenv`                               |
-| `home/dot_zshrc`                                       | `~/.zshrc`                                |
-| `home/exact_dot_zsh.d/`                                | `~/.zsh.d/`                               |
-| `home/private_dot_gnupg/gpg-agent.conf`                | `~/.gnupg/gpg-agent.conf`                 |
-| `home/private_dot_ssh/config`                          | `~/.ssh/config`                           |
+| Source                                                                     | Installed file                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `home/dot_gitconfig.tmpl`                                                  | `~/.gitconfig`                                          |
+| `home/bin/`                                                                | `~/bin/`                                                |
+| `home/dot_agents/AGENTS.md.tmpl`                                           | `~/.agents/AGENTS.md`                                   |
+| `home/dot_agents/skills/`                                                  | `~/.agents/skills/`                                     |
+| `home/dot_bash_profile`                                                    | `~/.bash_profile`                                       |
+| `home/dot_bashrc`                                                          | `~/.bashrc`                                             |
+| `home/dot_claude/CLAUDE.md.tmpl`                                           | `~/.claude/CLAUDE.md`                                   |
+| `home/dot_claude/executable_statusline.sh`                                 | `~/.claude/statusline.sh`                               |
+| `home/dot_claude/hooks/executable_dependency_guard.py`                     | `~/.claude/hooks/dependency_guard.py`                   |
+| `home/dot_claude/skills/`                                                  | `~/.claude/skills/`                                     |
+| `home/dot_codex/AGENTS.md.tmpl`                                            | `~/.codex/AGENTS.md`                                    |
+| `home/dot_codex/hooks.json`                                                | `~/.codex/hooks.json`                                   |
+| `home/dot_codex/hooks/git_guard.py`                                        | `~/.codex/hooks/git_guard.py`                           |
+| `home/dot_codex/rules/`                                                    | `~/.codex/rules/`                                       |
+| `home/dot_config/alacritty/alacritty.toml`                                 | `~/.config/alacritty/alacritty.toml`                    |
+| `home/dot_config/bat/config`                                               | `~/.config/bat/config`                                  |
+| `home/dot_config/emacs-plus/build.yml`                                     | `~/.config/emacs-plus/build.yml`                        |
+| `home/dot_config/ghostty/config`                                           | `~/.config/ghostty/config`                              |
+| `home/dot_config/git/ignore`                                               | `~/.config/git/ignore`                                  |
+| `home/dot_config/herdr-app/settings.json`                                  | `~/.config/herdr-app/settings.json`                     |
+| `home/dot_config/herdr-app/themes/shields.json`                            | `~/.config/herdr-app/themes/shields.json`               |
+| `home/dot_config/repomix/repomix.config.json`                              | `~/.config/repomix/repomix.config.json`                 |
+| `home/dot_config/starship.toml`                                            | `~/.config/starship.toml`                               |
+| `home/dot_config/yt-dlp/config`                                            | `~/.config/yt-dlp/config`                               |
+| `home/dot_emacs.d/early-init.el`                                           | `~/.emacs.d/early-init.el`                              |
+| `home/dot_emacs.d/init.el`                                                 | `~/.emacs.d/init.el`                                    |
+| `home/dot_emacs.d/lisp/`                                                   | `~/.emacs.d/lisp/`                                      |
+| `home/dot_emacs.d/shields-theme.el`                                        | `~/.emacs.d/shields-theme.el`                           |
+| `home/dot_iTerm2/shell_integration.zsh`                                    | `~/.iTerm2/shell_integration.zsh`                       |
+| `home/dot_inputrc`                                                         | `~/.inputrc`                                            |
+| `home/dot_mailrc`                                                          | `~/.mailrc`                                             |
+| `home/dot_npmrc`                                                           | `~/.npmrc`                                              |
+| `home/dot_profile`                                                         | `~/.profile`                                            |
+| `home/dot_ripgreprc`                                                       | `~/.ripgreprc`                                          |
+| `home/dot_tmux.conf`                                                       | `~/.tmux.conf`                                          |
+| `home/dot_vimrc`                                                           | `~/.vimrc`                                              |
+| `home/dot_wgetrc`                                                          | `~/.wgetrc`                                             |
+| `home/dot_zprofile`                                                        | `~/.zprofile`                                           |
+| `home/dot_zshenv`                                                          | `~/.zshenv`                                             |
+| `home/dot_zshrc`                                                           | `~/.zshrc`                                              |
+| `home/exact_dot_zsh.d/`                                                    | `~/.zsh.d/`                                             |
+| `home/private_Library/LaunchAgents/`                                       | `~/Library/LaunchAgents/`                               |
+| `home/private_Library/private_Application Support/desktoppr/navy_blue.png` | `~/Library/Application Support/desktoppr/navy_blue.png` |
+| `home/private_Library/private_Fonts/`                                      | `~/Library/Fonts/`                                      |
+| `home/private_Library/private_Keyboard Layouts/`                           | `~/Library/Keyboard Layouts/`                           |
+| `home/private_dot_gnupg/gpg-agent.conf`                                    | `~/.gnupg/gpg-agent.conf`                               |
+| `home/private_dot_ssh/config`                                              | `~/.ssh/config`                                         |
 
-`home/.chezmoiignore` installs the Alacritty, emacs-plus, Ghostty, gpg-agent
-and Herdr files and the transcribe skill only on macOS. It never installs
-`home/dot_emacs.d/AGENTS.md`, the instructions for agents that edit the Emacs
-configuration, or `home/dot_emacs.d/provision.el`, which `provision.sh` runs
-from the checkout. Where `/etc/cog-gateway` exists, it leaves out
-`~/.codex/rules/no-push.rules`, which `cog` removes in a gateway guest.
-`exact_dot_zsh.d` makes `~/.zsh.d` hold only its files: `.zshrc` sources every
-`*.zsh` there, so apply reports any other file as a conflict to remove. The
-`private_` directories are installed with mode 0700 and the others with 0755.
-Where one already exists with another mode, as `~/.ssh` may, the first apply
-reports the change as a conflict.
+`home/.chezmoiignore` installs the Alacritty, emacs-plus, Ghostty, gpg-agent and
+Herdr files, the transcribe skill, `~/Library` and the scripts in `~/bin` that
+need a Mac only on macOS. It never installs `home/dot_emacs.d/AGENTS.md`, the
+instructions for agents that edit the Emacs configuration, or
+`home/dot_emacs.d/provision.el`, which `provision.sh` runs from the checkout.
+Where `/etc/cog-gateway` exists, it leaves out `~/.codex/rules/no-push.rules`,
+which `cog` removes in a gateway guest. `exact_dot_zsh.d` makes `~/.zsh.d` hold
+only its files: `.zshrc` sources every `*.zsh` there, so apply reports any other
+file as a conflict to remove. The `private_` directories are installed with
+mode 0700 and the others with 0755. Where one already exists with another mode,
+as `~/.ssh` may, the first apply reports the change as a conflict.
 
 Edit the source files and, from this checkout, run:
 
@@ -362,7 +367,7 @@ the markers are blue on white and the `⍽` is cyan, because the nearest color t
 the gray is the white background. With wrapping explicitly disabled, both
 editors use `…` to mark truncated text.
 
-`bin/pager` keeps less's normal line wrapping. Less 710 has no setting for a
+`~/bin/pager` keeps less's normal line wrapping. Less 710 has no setting for a
 soft-wrap marker, custom tab markers, trailing-space markers, or filetype
 exceptions. Its `--rscroll` option marks **truncation**, not wrapping, so the
 pager uses `…` with colors 24 and 195 when `-S` is requested. It sets
@@ -608,9 +613,10 @@ When Claude or Fireworks is wired, `cog new` checks in the VM's interactive zsh,
 before it hands over the VM, that `NODE_EXTRA_CA_CERTS` is exported as
 `/etc/ssl/certs/ca-certificates.crt` and, unless `--no-claude`, that
 `CLAUDE_CODE_OAUTH_TOKEN` is exported as `cog`. A change to either needs the
-same change in `cog`. `bin/review-with` starts a `claude` too, and exports the
-placeholder for it where `~/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN` holds
-exactly `cog`, so a change to that file or word needs the same change in it.
+same change in `cog`. `home/bin/executable_review-with` starts a `claude` too,
+and exports the placeholder for it where
+`~/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN` holds exactly `cog`, so a change to
+that file or word needs the same change in it.
 
 On a Mac, `cog proxy enable` makes the gateway serve the Mac's own Claude Code
 too, and `c` uses that where `~/.config/secrets/cog/proxy-url` exists. That file
@@ -648,10 +654,10 @@ session has no Remote Control, Claude in Chrome, background sessions or
 `/ultrareview`; plain `claude` has the Mac's own login for those.
 `cog proxy disable` removes the file, and `c` then uses the Mac's own login
 again. `cog` relies on those two paths, on that word and on the placeholder, and
-a change to any of them needs the same change there. `bin/review-with` starts a
-`claude` too, and exports the placeholder for it where `NODE_EXTRA_CA_CERTS` is
-the CA path, so a change to that path or the placeholder needs the same change
-in it.
+a change to any of them needs the same change there.
+`home/bin/executable_review-with` starts a `claude` too, and exports the
+placeholder for it where `NODE_EXTRA_CA_CERTS` is the CA path, so a change to
+that path or the placeholder needs the same change in it.
 
 In a pooled session, the status line script does not ask Anthropic's usage
 endpoint, which answers 403 to a pool token, and never reads the Mac's own

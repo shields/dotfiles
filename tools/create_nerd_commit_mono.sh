@@ -18,8 +18,9 @@ set -euo pipefail
 
 # Patch the custom Commit Mono build in commit-mono/ (generated at
 # https://commitmono.com/ from commit-mono/custom-settings.json) with the Nerd
-# Fonts glyphs, producing "CommitMonoShields Nerd Font" in Library/Fonts/ for
-# provision.sh to install. tests/test_nerd_commit_mono.py checks the result.
+# Fonts glyphs, producing "CommitMonoShields Nerd Font" in
+# home/private_Library/private_Fonts/ for chezmoi to install.
+# tests/test_nerd_commit_mono.py checks the result.
 #
 # The flags match how the Nerd Fonts release builds its own CommitMono, so this
 # is the stock "CommitMono Nerd Font" plus the custom weight, alternates, and
@@ -37,7 +38,7 @@ set -euo pipefail
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source_dir="$repo_dir/commit-mono"
-output_dir="$repo_dir/Library/Fonts"
+output_dir="$repo_dir/home/private_Library/private_Fonts"
 
 temp_dir="$(mktemp -d)"
 trap 'rm -rf "$temp_dir"' EXIT
