@@ -62,6 +62,10 @@ Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 | `home/dot_config/repomix/repomix.config.json`          | `~/.config/repomix/repomix.config.json`   |
 | `home/dot_config/starship.toml`                        | `~/.config/starship.toml`                 |
 | `home/dot_config/yt-dlp/config`                        | `~/.config/yt-dlp/config`                 |
+| `home/dot_emacs.d/early-init.el`                       | `~/.emacs.d/early-init.el`                |
+| `home/dot_emacs.d/init.el`                             | `~/.emacs.d/init.el`                      |
+| `home/dot_emacs.d/lisp/`                               | `~/.emacs.d/lisp/`                        |
+| `home/dot_emacs.d/shields-theme.el`                    | `~/.emacs.d/shields-theme.el`             |
 | `home/dot_iTerm2/shell_integration.zsh`                | `~/.iTerm2/shell_integration.zsh`         |
 | `home/dot_inputrc`                                     | `~/.inputrc`                              |
 | `home/dot_mailrc`                                      | `~/.mailrc`                               |
@@ -79,13 +83,16 @@ Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 | `home/private_dot_ssh/config`                          | `~/.ssh/config`                           |
 
 `home/.chezmoiignore` installs the Alacritty, emacs-plus, Ghostty, gpg-agent
-and Herdr files and the transcribe skill only on macOS. Where `/etc/cog-gateway`
-exists, it leaves out `~/.codex/rules/no-push.rules`, which `cog` removes in a
-gateway guest. `exact_dot_zsh.d` makes `~/.zsh.d` hold only its files: `.zshrc`
-sources every `*.zsh` there, so apply reports any other file as a conflict to
-remove. The `private_` directories are installed with mode 0700 and the
-others with 0755. Where one already exists with another mode, as `~/.ssh` may,
-the first apply reports the change as a conflict.
+and Herdr files and the transcribe skill only on macOS. It never installs
+`home/dot_emacs.d/AGENTS.md`, the instructions for agents that edit the Emacs
+configuration, or `home/dot_emacs.d/provision.el`, which `provision.sh` runs
+from the checkout. Where `/etc/cog-gateway` exists, it leaves out
+`~/.codex/rules/no-push.rules`, which `cog` removes in a gateway guest.
+`exact_dot_zsh.d` makes `~/.zsh.d` hold only its files: `.zshrc` sources every
+`*.zsh` there, so apply reports any other file as a conflict to remove. The
+`private_` directories are installed with mode 0700 and the others with 0755.
+Where one already exists with another mode, as `~/.ssh` may, the first apply
+reports the change as a conflict.
 
 Edit the source files and, from this checkout, run:
 
@@ -96,8 +103,9 @@ make apply
 
 Both targets use this checkout explicitly, so they work from git worktrees too.
 Chezmoi reads the working files, including uncommitted and untracked files in
-`home/`. Keep only deployable configuration there. Use `./provision.sh` to
-install the other dotfiles.
+`home/`. Keep only deployable configuration there, apart from the files that
+`home/.chezmoiignore` never installs. Use `./provision.sh` to install the other
+dotfiles.
 
 Chezmoi is in the base Brewfile module; on an existing machine, install it
 with `brew install chezmoi` before the first preview. `provision.sh` applies

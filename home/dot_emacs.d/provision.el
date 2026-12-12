@@ -14,14 +14,14 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 
-;; emacs --batch --script .emacs.d/provision.el
+;; emacs --batch --script home/dot_emacs.d/provision.el
 
 (setq shields/add-lisp-dir-to-load-path nil)
-(load-file ".emacs.d/early-init.el")
-(add-to-list 'load-path ".emacs.d/lisp")
+(load-file "home/dot_emacs.d/early-init.el")
+(add-to-list 'load-path "home/dot_emacs.d/lisp")
 ;; `load-theme' otherwise finds the installed themes, which may be old.
-(add-to-list 'custom-theme-load-path (expand-file-name ".emacs.d"))
-(load-file ".emacs.d/init.el")
+(add-to-list 'custom-theme-load-path (expand-file-name "home/dot_emacs.d"))
+(load-file "home/dot_emacs.d/init.el")
 
 ;; A checkout that the installer left on master has to move to main before
 ;; `straight-pull-all', which would otherwise stop to ask.  straight.el clones

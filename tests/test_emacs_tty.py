@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 REPO = Path(__file__).resolve().parents[1]
-EMACS_DIR = REPO / ".emacs.d"
+EMACS_DIR = REPO / "home/dot_emacs.d"
 
 FILES = sorted(path.stem for path in (EMACS_DIR / "lisp").glob("*.el"))
 

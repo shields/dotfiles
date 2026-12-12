@@ -123,6 +123,31 @@ MANAGED = {
     ".config/repomix/repomix.config.json",
     ".config/starship.toml",
     ".config/yt-dlp/config",
+    ".emacs.d/early-init.el",
+    ".emacs.d/init.el",
+    ".emacs.d/lisp/init-ai.el",
+    ".emacs.d/lisp/init-calc.el",
+    ".emacs.d/lisp/init-calendar.el",
+    ".emacs.d/lisp/init-compile.el",
+    ".emacs.d/lisp/init-completion.el",
+    ".emacs.d/lisp/init-core.el",
+    ".emacs.d/lisp/init-debug.el",
+    ".emacs.d/lisp/init-dired.el",
+    ".emacs.d/lisp/init-display.el",
+    ".emacs.d/lisp/init-doc.el",
+    ".emacs.d/lisp/init-editing.el",
+    ".emacs.d/lisp/init-eglot.el",
+    ".emacs.d/lisp/init-extras.el",
+    ".emacs.d/lisp/init-files.el",
+    ".emacs.d/lisp/init-keybindings.el",
+    ".emacs.d/lisp/init-magit.el",
+    ".emacs.d/lisp/init-modeline.el",
+    ".emacs.d/lisp/init-prog-modes.el",
+    ".emacs.d/lisp/init-search.el",
+    ".emacs.d/lisp/init-spell.el",
+    ".emacs.d/lisp/init-terminal.el",
+    ".emacs.d/lisp/init-text-modes.el",
+    ".emacs.d/shields-theme.el",
     ".gitconfig",
     ".gnupg/gpg-agent.conf",
     ".iTerm2/shell_integration.zsh",
@@ -411,7 +436,7 @@ def test_macos_functions_are_called_in_the_original_order() -> None:
     assert find(r"^\s+macos_emudhra_workaround$", emudhra + 1) == login_shell + 1
     assert model_pricing == login_shell + 2
     assert find(r"gcloud --quiet components update") < defaults
-    emacs = find(r"^emacs --batch --script \.emacs\.d/provision\.el")
+    emacs = find(r"^emacs --batch --script home/dot_emacs\.d/provision\.el$")
     assert defaults < emacs < emacs_app
     assert emacs_app < find(r"Bootstrap TLS trust")
     assert find(r"configure_codex\.py") < finish
@@ -1045,7 +1070,7 @@ def test_plugins_update_only_for_the_modules_that_install_them() -> None:
 
 
 def test_emacs_is_provisioned_on_both_systems() -> None:
-    emacs = find(r"^emacs --batch --script \.emacs\.d/provision\.el")
+    emacs = find(r"^emacs --batch --script home/dot_emacs\.d/provision\.el$")
     assert not openers(emacs)
 
 
@@ -1231,7 +1256,7 @@ MACOS_SPINE = (
     + QUIET_PIP,
     "gcloud --quiet components update",
     "macos_defaults",
-    "emacs --batch --script .emacs.d/provision.el",
+    "emacs --batch --script home/dot_emacs.d/provision.el",
     "macos_emacs_app",
     f"if [ ! -f {KNOWN_HOSTS} ] || ! grep -q '^github\\.com ' {KNOWN_HOSTS}; then",
     "https://api.github.com/meta |",

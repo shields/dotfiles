@@ -18,7 +18,7 @@ limitations under the License.
 
 ## Commands
 
-- **Emacs Setup**: `emacs --batch --script .emacs.d/provision.el`
+- **Emacs Setup**: `emacs --batch --script home/dot_emacs.d/provision.el`
 - **Linux tests**: `make test-linux` provisions a Debian 13 image in Docker and
   runs `make test lint` inside it, so it also covers uncommitted changes.
   `MODULES` selects Brewfile modules (`dev` by default, and `make test lint`
@@ -62,12 +62,14 @@ Debian starts a new account with copies of `/etc/skel/.bashrc` and
 `/etc/skel/.profile`, so on Linux `provision.sh` first removes each one that is
 still identical to its skeleton.
 Chezmoi reads uncommitted and untracked files in `home/`, so keep only deployable
-configuration there. Test rendered output in temporary homes with chezmoi's
+configuration there, apart from files that `home/.chezmoiignore` names, such as
+the Emacs `AGENTS.md` and `provision.el` that belong beside the configuration
+they describe and set up. Test rendered output in temporary homes with chezmoi's
 config, cache and persistent state isolated too (`tests/test_provision.py`).
 
 It installs the remaining dotfiles by piping
 `git ls-files` through `tar` into `$HOME`: `bin/` and every git-tracked path
-starting with `.` (e.g. `.claude/settings.json`, `.emacs.d/`), except
+starting with `.` (e.g. `.claude/settings.json`, `.config/karabiner/`), except
 `.github/`, which holds GitHub-specific repository configuration. The copy
 excludes chezmoi metadata and its managed paths, so each path has one
 installer, and `repo_only_paths`, the dotfiles that configure only this

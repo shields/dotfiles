@@ -112,7 +112,7 @@ with iTerm2's Vertical Spacing left at 1.
   through the site's controls or its JSON import.
 - Emacs needs `:weight semi-light` for the weight-350 build, and the default
   face must name it with `:font`, not `:family` (see
-  `.emacs.d/lisp/init-display.el`).
+  `home/dot_emacs.d/lisp/init-display.el`).
 - Ghostty 1.3 gives this build the same 7 x 14 pt cell at 12pt with no
   `adjust-cell-width` (measured; Andale Mono got 7 x 13.5 there, and the
   old -5% made either font 6.5 pt wide).

@@ -166,7 +166,8 @@ if ! chezmoi --source "$dotfiles_root" --less-interactive --error-on-conflict ap
     exit 1
 fi
 
-# Tracked dotfiles that configure only this repository.
+# Dotfiles that configure only this repository, each named by the path its
+# copy in $HOME has. The two .emacs.d files are tracked in home/dot_emacs.d.
 repo_only_paths=(
     .editorconfig .gitignore .prettierignore .ruff.toml
     .codex/README.md .codex/instructions.md
@@ -210,6 +211,31 @@ copy_paths=(
     ':(exclude).config/repomix/repomix.config.json'
     ':(exclude).config/starship.toml'
     ':(exclude).config/yt-dlp/config'
+    ':(exclude).emacs.d/early-init.el'
+    ':(exclude).emacs.d/init.el'
+    ':(exclude).emacs.d/lisp/init-ai.el'
+    ':(exclude).emacs.d/lisp/init-calc.el'
+    ':(exclude).emacs.d/lisp/init-calendar.el'
+    ':(exclude).emacs.d/lisp/init-compile.el'
+    ':(exclude).emacs.d/lisp/init-completion.el'
+    ':(exclude).emacs.d/lisp/init-core.el'
+    ':(exclude).emacs.d/lisp/init-debug.el'
+    ':(exclude).emacs.d/lisp/init-dired.el'
+    ':(exclude).emacs.d/lisp/init-display.el'
+    ':(exclude).emacs.d/lisp/init-doc.el'
+    ':(exclude).emacs.d/lisp/init-editing.el'
+    ':(exclude).emacs.d/lisp/init-eglot.el'
+    ':(exclude).emacs.d/lisp/init-extras.el'
+    ':(exclude).emacs.d/lisp/init-files.el'
+    ':(exclude).emacs.d/lisp/init-keybindings.el'
+    ':(exclude).emacs.d/lisp/init-magit.el'
+    ':(exclude).emacs.d/lisp/init-modeline.el'
+    ':(exclude).emacs.d/lisp/init-prog-modes.el'
+    ':(exclude).emacs.d/lisp/init-search.el'
+    ':(exclude).emacs.d/lisp/init-spell.el'
+    ':(exclude).emacs.d/lisp/init-terminal.el'
+    ':(exclude).emacs.d/lisp/init-text-modes.el'
+    ':(exclude).emacs.d/shields-theme.el'
     ':(exclude).gitconfig'
     ':(exclude).gnupg/gpg-agent.conf'
     ':(exclude).iTerm2/shell_integration.zsh'
@@ -366,7 +392,7 @@ if [[ $os == macos ]]; then
 fi
 
 # Emacs setup
-emacs --batch --script .emacs.d/provision.el
+emacs --batch --script home/dot_emacs.d/provision.el
 if [[ $os == macos ]]; then
     macos_emacs_app
 fi
