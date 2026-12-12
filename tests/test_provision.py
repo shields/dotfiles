@@ -78,8 +78,6 @@ LINUX_EXCLUDES = (
     ".CFUserTextEncoding",
     ".iTerm2/com.googlecode.iterm2.plist",
     ".config/karabiner",
-    ".config/ghostty",
-    ".config/herdr-app",
     ".config/alacritty",
     ".config/emacs-plus",
     ".gnupg/gpg-agent.conf",
@@ -91,7 +89,10 @@ LINUX_EXCLUDES = (
 )
 MANAGED = {
     ".config/bat/config",
+    ".config/ghostty/config",
     ".config/git/ignore",
+    ".config/herdr-app/settings.json",
+    ".config/herdr-app/themes/shields.json",
     ".config/starship.toml",
     ".config/yt-dlp/config",
     ".gitconfig",
@@ -99,6 +100,11 @@ MANAGED = {
     ".ripgreprc",
     ".tmux.conf",
     ".vimrc",
+}
+MACOS_ONLY_MANAGED = {
+    ".config/ghostty/config",
+    ".config/herdr-app/settings.json",
+    ".config/herdr-app/themes/shields.json",
 }
 BASE_COPY_PATHS = [
     ".*",
@@ -235,8 +241,6 @@ def selected(path: str, os_name: str) -> bool:
         or path.startswith(
             (
                 ".config/karabiner/",
-                ".config/ghostty/",
-                ".config/herdr-app/",
                 ".config/alacritty/",
                 ".config/emacs-plus/",
                 ".agents/skills/transcribe/",
@@ -444,8 +448,6 @@ SCRATCH_FILES = {
     ".iTerm2/shell_integration.zsh": "",
     ".config/repomix/repomix.config.json": "",
     ".config/karabiner/karabiner.json": "",
-    ".config/ghostty/config": "",
-    ".config/herdr-app/settings.json": "",
     ".config/alacritty/alacritty.toml": "",
     ".config/emacs-plus/build.yml": "",
     ".gnupg/gpg-agent.conf": "",
@@ -1493,26 +1495,27 @@ def test_apply_owns_only_the_managed_files_and_is_idempotent(
     credentials = chezmoi.home / ".config/git/config"
     credentials.parent.mkdir(parents=True)
     _ = credentials.write_text('[credential "https://github.com"]\n\thelper = test\n')
+    expected = MANAGED if os_name == "darwin" else MANAGED - MACOS_ONLY_MANAGED
     managed = chezmoi.run("managed", "--include=files", os_name=os_name)
-    assert set(managed.stdout.splitlines()) == MANAGED
+    assert set(managed.stdout.splitlines()) == expected
     preview = chezmoi.run("diff", os_name=os_name)
     assert ".gitconfig" in preview.stdout
     assert not (chezmoi.home / ".gitconfig").exists()
     _ = chezmoi.run("apply", os_name=os_name)
     assert {
         str(p.relative_to(chezmoi.home)) for p in chezmoi.home.rglob("*") if p.is_file()
-    } == MANAGED | {".config/git/config"}
-    for name in MANAGED - {".gitconfig"}:
+    } == expected | {".config/git/config"}
+    for name in expected - {".gitconfig"}:
         source = chezmoi.source / "home" / f"dot_{name.removeprefix('.')}"
         target = chezmoi.home / name
         assert target.read_bytes() == source.read_bytes()
         assert not target.is_symlink()
-    modified = {name: (chezmoi.home / name).stat().st_mtime_ns for name in MANAGED}
+    modified = {name: (chezmoi.home / name).stat().st_mtime_ns for name in expected}
     _ = chezmoi.run("apply", os_name=os_name)
     _ = chezmoi.run("verify", os_name=os_name)
     assert chezmoi.run("diff", os_name=os_name).stdout == ""
     assert modified == {
-        name: (chezmoi.home / name).stat().st_mtime_ns for name in MANAGED
+        name: (chezmoi.home / name).stat().st_mtime_ns for name in expected
     }
     assert (
         credentials.read_text()

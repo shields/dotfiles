@@ -37,17 +37,22 @@ Many preferences can be translated to `defaults write` settings using
 
 Chezmoi reads its source files from `home/`, selected by `.chezmoiroot`.
 
-| Source                          | Installed file            |
-| ------------------------------- | ------------------------- |
-| `home/dot_gitconfig.tmpl`       | `~/.gitconfig`            |
-| `home/dot_config/git/ignore`    | `~/.config/git/ignore`    |
-| `home/dot_config/bat/config`    | `~/.config/bat/config`    |
-| `home/dot_config/starship.toml` | `~/.config/starship.toml` |
-| `home/dot_config/yt-dlp/config` | `~/.config/yt-dlp/config` |
-| `home/dot_inputrc`              | `~/.inputrc`              |
-| `home/dot_ripgreprc`            | `~/.ripgreprc`            |
-| `home/dot_tmux.conf`            | `~/.tmux.conf`            |
-| `home/dot_vimrc`                | `~/.vimrc`                |
+| Source                                          | Installed file                            |
+| ----------------------------------------------- | ----------------------------------------- |
+| `home/dot_gitconfig.tmpl`                       | `~/.gitconfig`                            |
+| `home/dot_config/git/ignore`                    | `~/.config/git/ignore`                    |
+| `home/dot_config/bat/config`                    | `~/.config/bat/config`                    |
+| `home/dot_config/ghostty/config`                | `~/.config/ghostty/config`                |
+| `home/dot_config/herdr-app/settings.json`       | `~/.config/herdr-app/settings.json`       |
+| `home/dot_config/herdr-app/themes/shields.json` | `~/.config/herdr-app/themes/shields.json` |
+| `home/dot_config/starship.toml`                 | `~/.config/starship.toml`                 |
+| `home/dot_config/yt-dlp/config`                 | `~/.config/yt-dlp/config`                 |
+| `home/dot_inputrc`                              | `~/.inputrc`                              |
+| `home/dot_ripgreprc`                            | `~/.ripgreprc`                            |
+| `home/dot_tmux.conf`                            | `~/.tmux.conf`                            |
+| `home/dot_vimrc`                                | `~/.vimrc`                                |
+
+`home/.chezmoiignore` installs the Ghostty and Herdr files only on macOS.
 
 Edit the source files and, from this checkout, run:
 
@@ -146,17 +151,18 @@ matching key and ssh then tries the public key file as a private key.
 
 # Terminal look
 
-Ghostty (`.config/ghostty/config`) and Herdr (`.config/herdr-app/`) use the
-font and colors of the iTerm2 profile in `.iTerm2/com.googlecode.iterm2.plist`:
-CommitMonoShields Nerd Font at 12 points, black on white, and the same 16 ANSI
-colors. iTerm2 reads 8-bit color values as Display P3, and Ghostty does too
-with `window-colorspace = display-p3`. Herdr draws only sRGB, so its theme,
-`.config/herdr-app/themes/shields.json`, holds Ghostty's colors converted to
-sRGB; all twelve chromatic ANSI colors lie outside sRGB and lose some
-saturation. Generate it after changing Ghostty's colors:
+Ghostty (`home/dot_config/ghostty/config`) and Herdr
+(`home/dot_config/herdr-app/`) use the font and colors of the iTerm2 profile in
+`.iTerm2/com.googlecode.iterm2.plist`: CommitMonoShields Nerd Font at 12
+points, black on white, and the same 16 ANSI colors. iTerm2 reads 8-bit color
+values as Display P3, and Ghostty does too with
+`window-colorspace = display-p3`. Herdr draws only sRGB, so its theme,
+`home/dot_config/herdr-app/themes/shields.json`, holds Ghostty's colors
+converted to sRGB; all twelve chromatic ANSI colors lie outside sRGB and lose
+some saturation. Generate it after changing Ghostty's colors:
 
 ```sh
-bun run tools/herdr-theme.ts > .config/herdr-app/themes/shields.json
+bun run tools/herdr-theme.ts > home/dot_config/herdr-app/themes/shields.json
 ```
 
 `tests/test_terminal_look.py` checks that Ghostty's colors are the iTerm2
@@ -169,7 +175,10 @@ only where its layout sets none: the main layout sets neither, and the
 Terminals and Herdr 98 layouts set their own theme and font size. A theme
 chosen in Herdr's theme picker overrides both the layout's and the one in
 `settings.json`. Herdr rewrites `settings.json` when its Settings window
-changes something, and provisioning replaces that file with the repository's.
+changes something. `make apply` and provisioning then report a conflict
+instead of replacing it; to keep the change, run
+`chezmoi --source "$PWD" re-add ~/.config/herdr-app/settings.json` as described
+in [Dotfile preview and apply](#dotfile-preview-and-apply).
 
 # Whitespace display
 

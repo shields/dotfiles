@@ -24,7 +24,10 @@
 import { readFileSync } from "node:fs";
 import Color from "colorjs.io";
 
-const GHOSTTY_CONFIG = new URL("../.config/ghostty/config", import.meta.url);
+const GHOSTTY_CONFIG = new URL(
+  "../home/dot_config/ghostty/config",
+  import.meta.url,
+);
 
 function fail(message: string): never {
   console.error(`herdr-theme: ${message}`);

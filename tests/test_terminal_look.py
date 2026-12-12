@@ -25,9 +25,9 @@ from fontTools.ttLib import TTFont
 
 REPO = Path(__file__).resolve().parents[1]
 ITERM2_PREFS = REPO / ".iTerm2/com.googlecode.iterm2.plist"
-GHOSTTY_CONFIG = REPO / ".config/ghostty/config"
-HERDR_SETTINGS = REPO / ".config/herdr-app/settings.json"
-HERDR_THEME = REPO / ".config/herdr-app/themes/shields.json"
+GHOSTTY_CONFIG = REPO / "home/dot_config/ghostty/config"
+HERDR_SETTINGS = REPO / "home/dot_config/herdr-app/settings.json"
+HERDR_THEME = REPO / "home/dot_config/herdr-app/themes/shields.json"
 REGULAR_FONT = REPO / "Library/Fonts/CommitMonoShieldsNerdFont-Regular.otf"
 
 ITERM2_TO_GHOSTTY = {

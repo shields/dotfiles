@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-GHOSTTY_CONFIG = REPO / ".config/ghostty/config"
+GHOSTTY_CONFIG = REPO / "home/dot_config/ghostty/config"
 VIMRC = REPO / "home/dot_vimrc"
 
 
