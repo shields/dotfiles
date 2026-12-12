@@ -562,6 +562,7 @@ INSTALL_ASK = {
     "Edit(//**/gems.rb)",
     "Edit(//**/*.gemspec)",
     "Edit(//**/.npmrc)",
+    "Edit(//**/dot_npmrc)",
     "Edit(//**/bunfig.toml)",
     "Edit(//**/.pnpmfile.cjs)",
     "Edit(//**/pnpm-workspace.yaml)",

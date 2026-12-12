@@ -96,8 +96,11 @@ KEEP_CLOSED = 3600
 KEEP_OPEN = 86400
 
 # The version of what state.json holds. A file written under another one is
-# discarded, since its specs were extracted by other code.
-STATE_VERSION = 1
+# discarded, since its specs were extracted by other code. A change to the
+# guarded names needs a new version too: against a snapshot taken without a
+# name, every file of that name looks created by the call, and the hook deletes
+# what a call created.
+STATE_VERSION = 2
 
 KEEP_SAVED = 30 * 86400
 
@@ -608,7 +611,7 @@ def _new_go_imports(tool: str, tool_input: dict[str, Any]) -> list[str]:
 # without whitespace or quotes.
 LINE_MANIFEST_RE = re.compile(
     r"Brewfile|.+\.Brewfile|requirements[\w.-]*\.txt|constraints\.txt"
-    r"|Gemfile|gems\.rb|\.npmrc"
+    r"|Gemfile|gems\.rb|\.npmrc|dot_npmrc"
 )
 TEXT_MANIFEST_RE = re.compile(
     r"Package\.swift|.+\.gemspec|\.pre-commit-config\.yaml|bunfig\.toml"
@@ -645,6 +648,7 @@ PATHSPECS = tuple(
         "Gemfile",
         "gems.rb",
         ".npmrc",
+        "dot_npmrc",
         "Package.swift",
         "*.gemspec",
         ".pre-commit-config.yaml",
@@ -684,7 +688,7 @@ def _shell_specs(name: str, text: str) -> Specs:
         case "parsed":
             return EXTRACTORS[name](text)
         case "lines":
-            return _line_specs(text, semicolon=name == ".npmrc")
+            return _line_specs(text, semicolon=name in {".npmrc", "dot_npmrc"})
         case _:
             # Specs are cached by content alone, so an empty file must have none
             # under every kind.

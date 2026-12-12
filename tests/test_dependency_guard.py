@@ -1359,6 +1359,24 @@ def test_copying_a_package_is_not_silent(session: Session) -> None:
     assert session.read("packages/api/package.json") is None
 
 
+@pytest.mark.parametrize("name", [".npmrc", "home/dot_npmrc"])
+def test_npm_configuration_lines(tmp_path: Path, name: str) -> None:
+    before = "fund=false\nignore-scripts=true\n"
+    session = Session(tmp_path).init(**{name.replace("/", "__"): before})
+    commented = "; npm\nignore-scripts=true ; scripts\nfund=false\n"
+    assert session.run(
+        "sort", lambda: session.write(**{name.replace("/", "__"): commented})
+    ) == Outcome(None, None)
+    outcome = session.run(
+        "npm config set ignore-scripts false",
+        lambda: session.write(
+            **{name.replace("/", "__"): commented + "ignore-scripts=false\n"}
+        ),
+    )
+    assert f"{name} adds ignore-scripts=false" in outcome.message
+    assert session.read(name) == commented
+
+
 def test_credentials_in_a_line_manifest_are_not_quoted(tmp_path: Path) -> None:
     before = "registry=https://registry.npmjs.org/\n"
     session = Session(tmp_path).init(**{".npmrc": before})
@@ -1868,7 +1886,7 @@ def test_state_from_other_code_is_discarded(session: Session, state_home: Path) 
     _ = (root_dir / "state.json").write_text(json.dumps(state))
     _ = session.run("echo hi")
     state = read_state(root_dir)
-    assert state["version"] == 1
+    assert state["version"] == 2
     assert state["taint"] == {}
 
 
