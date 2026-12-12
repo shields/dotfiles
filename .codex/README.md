@@ -27,10 +27,10 @@ The hook also denies `cf` (or `cloudflare`) commands that change authentication
 (`login` and `logout` wherever they appear, which includes the hidden `cf login`
 alias, and `auth create`, `delete`, `activate` and `deactivate`), create,
 rotate or reveal credentials (any non-read command on a token, secret, API key,
-passkey, credential or certificate resource, any command on a `token` resource, which
-returns the secret itself, `--secrets-file`, which uploads Worker secrets with
-a deploy, and verbs such as `create-token`, `revoke-tokens`, `roll`, `rotate`
-and `ssh-gen`), change billing, subscriptions, payments and monetization
+passkey, IPsec pre-shared key (`psk`), credential or certificate resource, any
+command on a `token` resource, which returns the secret itself, `--secrets-file`,
+which uploads Worker secrets with a deploy, and verbs such as `create-token`,
+`revoke-tokens`, `roll`, `rotate` and `ssh-gen`), change billing, subscriptions, payments and monetization
 (`pay-per-crawl`, `pay-per-use`, `monetization`), registrar domains, account or
 organization members and invitations, user groups, SSO, SCIM or OAuth clients.
 Deleting a resource of any other kind passes, since a Cloudflare permission that
@@ -62,13 +62,15 @@ membership command only when no write verb comes before it and no option could
 have taken it as a value, so a name that looks like a verb (`--name list`,
 `get-ci`) does not unlock the command. `cf docs`, `cf cli`, `cf schema` and
 `cf complete` are exempt because they search, print help, schemas or
-completions, or change only cf's own telemetry setting. A bare `--help` or `-h`
-is allowed, unless a later spelling of the flag cancels it. cf lets the last one
+completions, or change only cf's own telemetry setting or, with
+`cf complete --install`, the completion script in cf's config directory. A bare
+`--help` or `-h` is allowed, unless a later spelling of the flag cancels it. cf lets the last one
 win, reads `--help=x` and `-h=x` as false for every x but `true`, and also
 accepts `--h`, `--no-h` and short groups such as `-qh`, so the hook counts a
 `false` right after the flag and every other spelling (`--no-help`, `--h`,
 `--no-h`, `--help=x`, `-h=x`, a short group that contains `h`) as a
-cancellation; not even `--help=true` requests help. `cf update`, `cf init`,
+cancellation; not even `--help=true` requests help. `cf self-update` (which cf
+also accepts as `cf update` and `cf self-upgrade`), `cf init`,
 `cf deploy` and `cf dev` run package managers or project code, which the hook
 does not check. Nor does it look through package runners such as `npx cf@latest`
 or `pnpm dlx cf`: `.claude/settings.json` denies `npx` and `bunx` for Claude

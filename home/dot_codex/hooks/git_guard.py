@@ -249,7 +249,8 @@ CF_BOOLEAN_FLAGS = {
 # switch help off, so any of them cancels an earlier --help.
 CF_HELP_SPELLING = re.compile(r"--(?:no-)?h(?:elp)?(?:[=.]|$)|-[^-]*h")
 # Commands that search the docs or print help, schemas and completions, or change
-# only cf's own telemetry setting; none operates on a resource.
+# only cf's own telemetry setting or installed completion script; none operates
+# on a resource.
 CF_SAFE_COMMANDS = {"docs", "cli", "schema", "complete"}
 CF_AUTH_VERBS = {"create", "delete", "activate", "deactivate"}
 # Resources that hold credentials, and verbs that mint, rotate or store them.
@@ -257,7 +258,7 @@ CF_AUTH_VERBS = {"create", "delete", "activate", "deactivate"}
 # download a certificate or store a token.
 CF_CREDENTIAL_WORD = re.compile(
     r"(?:^|-)(?:tokens?|secrets?|credentials?|credential-sets|keys|passkeys"
-    r"|certificates?)$"
+    r"|certificates?|psk)$"
 )
 CF_CREDENTIAL_VERBS = {
     "login",
@@ -317,7 +318,7 @@ CF_WRITE_VERB = re.compile(
     r"|duplicate|bulk|pay|toggle|cancel|transfer-in|enable|activate|deactivate"
     r"|rotate|roll|revoke|respond|begin|delete|purge|remove|clear|cleanup"
     r"|disable|disconnect|empty|invalidate|restore|terminate|ungroup|opt-out"
-    r"|decide|submit|send)"
+    r"|decide|submit|send|accept)"
     r"(?:-|$)"
 )
 
