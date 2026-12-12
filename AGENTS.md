@@ -92,8 +92,10 @@ source of truth; edits take effect after `make apply` for the chezmoi files or
 - The macOS-only steps are functions in `provision/macos.sh`, which
   `provision.sh` calls in the order a macOS run needs them. Call them as plain
   statements: inside `fn &&`, `fn ||` or `if fn`, errexit is off. The apt
-  packages, locale and login shell on Linux are `provision/linux-system.sh`, run
-  with sudo.
+  packages and locale on Linux are `provision/linux-system.sh`, run with sudo.
+  `provision.sh` makes Debian's zsh the login shell only after chezmoi has
+  installed the zsh startup files, since a zsh login without them runs
+  zsh-newuser-install, which can write a `~/.zshrc` that fails the apply.
 - `provision.sh` and everything else that runs on macOS must work in bash 3.2:
   no `mapfile`, associative arrays or `${var,,}`, and no expansion of an empty
   array under `set -u`.

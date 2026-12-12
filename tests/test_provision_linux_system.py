@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# provision/linux-system.sh installs packages, edits /etc and changes login
-# shells, so these tests read it, run its apt update loop against a stub
-# apt-get, and run the whole script only with every command that changes the
-# machine replaced by a stub. The script only copies the managed settings
-# drop-ins, so the tests of the hook that it installs run the hook's command.
+# provision/linux-system.sh installs packages and edits /etc, so these tests
+# read it, run its apt update loop against a stub apt-get, and run the whole
+# script only with every command that changes the machine replaced by a stub.
+# The script only copies the managed settings drop-ins, so the tests of the hook
+# that it installs run the hook's command.
 
 import json
 import os
@@ -123,7 +123,7 @@ def run_update_loop(
     return result, int(count.read_text())
 
 
-# apt-get, chsh and install append their calls to $LOG. id knows root as well
+# apt-get and install append their calls to $LOG. id knows root as well
 # as alice, so only the script's own guard can refuse root.
 SCRIPT_HARNESS = r"""
 set -euo pipefail
@@ -137,8 +137,6 @@ id() {
 }
 apt-get() { log apt-get "$@"; }
 locale() { echo en_US.utf8; }
-getent() { echo "$2:x:1000:1000::/home/$2:/bin/bash"; }
-chsh() { log chsh "$@"; }
 install() { log install "$@"; }
 """
 
@@ -172,7 +170,6 @@ def test_non_root_callers_are_refused_before_anything_changes() -> None:
     changing = [
         line_index(r"apt-get -o"),
         line_index(r"^\s+locale-gen"),
-        line_index(r"chsh "),
         line_index(r"^install -d"),
     ]
     assert all(root_check < i for i in changing)
@@ -205,7 +202,6 @@ def test_a_regular_user_is_provisioned_to_the_end(tmp_path: Path) -> None:
     assert [call.split()[0] for call in calls] == [
         "apt-get",
         "apt-get",
-        "chsh",
         "install",
         "install",
         "install",
@@ -266,11 +262,6 @@ def test_installed_packages_are_exactly_the_expected_set() -> None:
     ).split()
     assert len(packages) == len(set(packages))
     assert set(packages) == PACKAGES
-
-
-def test_login_shell_is_debians_zsh() -> None:
-    assert "chsh -s /usr/bin/zsh" in TEXT
-    assert "!= /usr/bin/zsh" in TEXT
 
 
 def test_homebrew_prefix_is_created_for_the_user_and_group() -> None:

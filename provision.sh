@@ -453,6 +453,16 @@ else
     # for the apt-get that Playwright runs.
     sudo -v
     sudo env DEBIAN_FRONTEND=noninteractive PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOMEBREW_PREFIX/bin" npx -y -p "@playwright/mcp@$playwright_version" playwright install-deps chromium
+
+    # Debian's zsh is the login shell, so that a broken Linuxbrew cannot lock out
+    # logins. It takes over only after chezmoi has installed its startup files: a
+    # zsh login without them runs zsh-newuser-install, which can write a ~/.zshrc
+    # that chezmoi apply then refuses to replace. Here sudo still remembers the
+    # password it just asked for.
+    login_shell=$(getent passwd "$user" | cut -d: -f7)
+    if [[ $login_shell != /usr/bin/zsh ]]; then
+        sudo chsh -s /usr/bin/zsh "$user"
+    fi
 fi
 uv run --project "$dotfiles_root" --no-dev python "$dotfiles_root/tools/configure_codex.py" "$HOME/.codex/config.toml"
 

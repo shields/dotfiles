@@ -1112,12 +1112,16 @@ def test_playwright_is_registered_per_os() -> None:
     root_npx = (
         f'sudo env DEBIAN_FRONTEND=noninteractive PATH="{ROOT_PATH}" npx -y -p {pinned}'
     )
-    assert [s for s in steps if not s.startswith("#")] == [
+    assert [s for s in steps if s and not s.startswith("#")] == [
         "playwright_version=$(npm view @playwright/mcp version)",
         f"add_user_mcp_server playwright npx {pinned} --headless --browser chromium",
         f"npx -y -p {pinned} playwright install chromium",
         "sudo -v",
         f"{root_npx} playwright install-deps chromium",
+        'login_shell=$(getent passwd "$user" | cut -d: -f7)',
+        LOGIN_SHELL_GUARD,
+        'sudo chsh -s /usr/bin/zsh "$user"',
+        "fi",
     ]
 
 
@@ -1896,6 +1900,53 @@ def test_a_module_deleted_from_the_source_leaves_zsh_d(chezmoi: Chezmoi) -> None
     _ = chezmoi.run("apply")
     assert not (chezmoi.home / ".zsh.d/gcl.zsh").exists()
     assert (chezmoi.home / ".zsh.d/wt.zsh").exists()
+
+
+LOGIN_SHELL_GUARD = "if [[ $login_shell != /usr/bin/zsh ]]; then"
+
+
+def test_debians_zsh_is_the_login_shell_once_chezmoi_has_applied() -> None:
+    chsh = find(r'^\s+sudo chsh -s /usr/bin/zsh "\$user"$')
+    playwright = find(r"^\s+add_user_mcp_server playwright npx @playwright/mcp@latest ")
+    assert openers(playwright) == [MACOS_GUARD]
+    linux = find(r"^else$", playwright)
+    assert openers(chsh) == [LOGIN_SHELL_GUARD, "else"]
+    assert linux < find(r"^\s+sudo -v$", linux) < chsh < find(r"^fi$", linux)
+    assert find(r"^if ! chezmoi ") < chsh
+    assert sum("chsh" in line for _, line in code_lines()) == 1
+
+
+@pytest.mark.parametrize(
+    ("current", "changed"), [("/bin/bash", True), ("/usr/bin/zsh", False)]
+)
+def test_login_shell_changes_with_sudo_only_when_needed(
+    tmp_path: Path, current: str, *, changed: bool
+) -> None:
+    start = find(r"^\s+login_shell=\$\(getent ")
+    end = find(r"^\s+fi$", start)
+    log = tmp_path / "log"
+    stubs = (
+        'getent() { echo "$2:x:1000:1000::/home/$2:$LOGIN_SHELL"; }\n'
+        'sudo() { printf \'%s\\n\' "$*" >>"$LOG"; }\n'
+    )
+    script = "\n".join(["set -euo pipefail", stubs, *LINES[start : end + 1]])
+    result = subprocess.run(
+        ["/bin/bash", "-c", script],
+        env={
+            "PATH": os.environ["PATH"],
+            "user": "alice",
+            "LOGIN_SHELL": current,
+            "LOG": str(log),
+        },
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text().splitlines() if log.exists() else []
+    assert calls == (["chsh -s /usr/bin/zsh alice"] if changed else [])
 
 
 def remove_skeleton_copies(home: Path, skel: Path) -> None:

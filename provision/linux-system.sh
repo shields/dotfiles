@@ -72,13 +72,6 @@ if ! grep -qix 'en_US\.utf-\?8' <<<"$locales"; then
     locale-gen
 fi
 
-# Debian's zsh is the login shell so that a broken Linuxbrew cannot lock out
-# logins. It must start without Oh My Zsh, which is installed after this runs.
-login_shell=$(getent passwd "$user" | cut -d: -f7)
-if [[ $login_shell != /usr/bin/zsh ]]; then
-    chsh -s /usr/bin/zsh "$user"
-fi
-
 # Homebrew's installer needs no sudo when its prefix already belongs to the user.
 install -d -m 755 /home/linuxbrew
 install -d -m 755 -o "$user" -g "$group" /home/linuxbrew/.linuxbrew

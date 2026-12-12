@@ -481,7 +481,8 @@ a regular user with sudo; Homebrew refuses to run as root.
    `dev` module; see Brewfile modules above.
 1. If sudo asks for a password, expect two prompts: one at the start, for the
    packages that `provision/linux-system.sh` installs from apt, and a second one
-   near the end, for the libraries that Playwright's browser needs.
+   near the end, for the libraries that Playwright's browser needs and for
+   making zsh the login shell.
 
 `provision.sh` makes Debian's `/usr/bin/zsh` the login shell, generates the
 `en_US.UTF-8` locale and installs Homebrew in `/home/linuxbrew/.linuxbrew`.
