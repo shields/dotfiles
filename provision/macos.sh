@@ -262,8 +262,10 @@ macos_defaults() {
     # Hide pointer after ten seconds
     defaults write com.doomlaser.cursorcerer idleHide -float 10.0
 
-    # iTerm2 writes its prefs to ~/.iTerm2/com.googlecode.iterm2.plist,
-    # but doesn't read from there.
+    # iTerm2 loads ~/.iTerm2/com.googlecode.iterm2.plist only when its own
+    # preferences name that folder (LoadPrefsFromCustomFolder and
+    # PrefsCustomFolder), which the plist does not set, so its settings go into
+    # the preferences domain too.
     defaults import com.googlecode.iterm2 - <.iTerm2/com.googlecode.iterm2.plist
 
     # Set NTP server to Google Public NTP for smeared leap seconds.
