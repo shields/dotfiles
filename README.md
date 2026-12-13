@@ -559,12 +559,13 @@ This repository reads two marker files that `cog` writes in the guest:
 `home/dot_zshrc`, `home/dot_zshenv`, `home/exact_dot_zsh.d/wt.zsh`,
 `home/dot_codex/hooks/git_guard.py`, `home/dot_claude/executable_statusline.sh`,
 `home/.chezmoiignore`, `tools/configure_codex.py`,
-`provision/claude-throwaway-prompts.json` and `provision.sh` read them, and
-`tests/test_cog_contract.py` checks that each names its marker and that
-`.claude/settings.json` satisfies the list above. Where the second file holds a
-UUID, `wt` names a new worktree's branch `cog/UUID/worktree-NAME`, since the
-gateway accepts pushes only to `cog/UUID/*`. Where `/etc/cog-gateway` exists,
-`provision.sh` leaves the credential helper for `https://github.com` in
+`provision/claude-throwaway-prompts.json` and `provision.sh` read them,
+`.claude/CLAUDE.md` tells Claude Code what the second requires of a branch it
+pushes, and `tests/test_cog_contract.py` checks that each names its marker and
+that `.claude/settings.json` satisfies the list above. Where the second file
+holds a UUID, `wt` names a new worktree's branch `cog/UUID/worktree-NAME`, since
+the gateway accepts pushes only to `cog/UUID/*`. Where `/etc/cog-gateway`
+exists, `provision.sh` leaves the credential helper for `https://github.com` in
 `~/.config/git/config` alone, because `cog` puts the gateway's helper there
 (replacing the `gh` helper that an earlier run wrote).
 

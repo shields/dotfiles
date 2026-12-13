@@ -36,6 +36,7 @@ READERS = [
     ("provision/claude-throwaway-prompts.json", THROWAWAY_MARKER),
     ("provision.sh", GATEWAY_MARKER),
     ("home/.chezmoiignore", GATEWAY_MARKER),
+    (".claude/CLAUDE.md", GATEWAY_MARKER),
 ]
 
 PUSH_RULES = [
