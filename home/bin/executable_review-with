@@ -14,10 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# review-with MODEL LEVEL [ARG...]
+# review-with [-C DIR] MODEL LEVEL [ARG...]
 #
 # Runs `/code-review LEVEL ARG...` on MODEL (fable, opus or sonnet) in a new
-# headless Claude Code session in the current directory, and prints the review.
+# headless Claude Code session in DIR, or else in the current directory, and
+# prints the review.
 # /code-review runs on the model that CLAUDE_CODE_SUBAGENT_MODEL names, whichever
 # model invokes it, so a session whose subagents run on another model starts
 # this instead. The new session does not see the calling conversation: pass any
@@ -34,10 +35,20 @@
 
 set -euo pipefail
 
-if (($# < 2)); then
-    echo "usage: review-with MODEL LEVEL [ARG...]" >&2
+usage() {
+    echo "usage: review-with [-C DIR] MODEL LEVEL [ARG...]" >&2
     exit 2
+}
+dir=
+if [[ ${1:-} == -C ]]; then
+    (($# >= 2)) || usage
+    dir=$2
+    [[ -n $dir ]] || usage
+    # cd takes a bare - for $OLDPWD.
+    [[ $dir != - ]] || dir=./-
+    shift 2
 fi
+(($# >= 2)) || usage
 model=$1
 shift
 case "$model" in
@@ -61,7 +72,11 @@ base_url=${ANTHROPIC_BASE_URL:-}
 # own Anthropic login to that provider.
 if [[ -n $base_url && $base_url != https://api.anthropic.com && $base_url != https://api.anthropic.com/* ]]; then
     if [[ ${CLAUDE_CODE_SUBAGENT_MODEL_FORCE:-} == 1 ]]; then
-        echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use: run /code-review $* in this session instead" >&2
+        if [[ -n $dir ]]; then
+            echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use, and /code-review in this session reviews its own directory, not $dir: bring the change here and run /code-review $* in this session instead" >&2
+        else
+            echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use: run /code-review $* in this session instead" >&2
+        fi
         exit 3
     fi
     echo "review-with: ANTHROPIC_BASE_URL names another host, and a new claude session would send its credentials there" >&2
@@ -73,6 +88,10 @@ if ! command -v jq >/dev/null; then
 fi
 if [[ -z ${HOME:-} ]]; then
     echo "review-with: HOME is not set" >&2
+    exit 2
+fi
+if [[ -n $dir ]] && ! CDPATH='' cd -- "$dir" 2>/dev/null; then
+    echo "review-with: cannot change to $dir" >&2
     exit 2
 fi
 

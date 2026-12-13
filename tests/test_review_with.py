@@ -32,7 +32,8 @@ TIMEOUT = 60
 FAKE_CLAUDE = """#!/bin/sh
 set -eu
 stdin=$(cat)
-jq -n --arg stdin "$stdin" '{argv: $ARGS.positional, stdin: $stdin, env: {
+jq -n --arg stdin "$stdin" --arg cwd "$(pwd -P)" '{
+    argv: $ARGS.positional, stdin: $stdin, cwd: $cwd, env: {
     oauth: env.CLAUDE_CODE_OAUTH_TOKEN,
     ceiling: env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS}}' --args -- "$@" >"$CALL_LOG"
 cat "$FAKE_OUTPUT"
@@ -59,6 +60,7 @@ class CallEnv(TypedDict):
 class CallLog(TypedDict):
     argv: list[str]
     stdin: str
+    cwd: str
     env: CallEnv
 
 
@@ -66,6 +68,7 @@ class CallLog(TypedDict):
 class Call:
     argv: list[str]
     stdin: str
+    cwd: str
     oauth: str | None
     ceiling: str | None
 
@@ -73,7 +76,11 @@ class Call:
     def load(cls, path: Path) -> Call:
         data = cast("CallLog", json.loads(path.read_text()))
         return cls(
-            data["argv"], data["stdin"], data["env"]["oauth"], data["env"]["ceiling"]
+            data["argv"],
+            data["stdin"],
+            data["cwd"],
+            data["env"]["oauth"],
+            data["env"]["ceiling"],
         )
 
 
@@ -120,6 +127,8 @@ def run(
     stdin: str = "",
     extra_env: dict[str, str] | None = None,
     model: str | None = "fable",
+    options: tuple[str, ...] = (),
+    cwd: Path | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], Call | None]:
     bin_dir = install_claude(tmp_path, FAKE_CLAUDE)
     fake_output = tmp_path / "output"
@@ -133,8 +142,9 @@ def run(
         **(extra_env or {}),
     }
     proc = subprocess.run(
-        [str(SCRIPT), *([model] if model else []), *args],
+        [str(SCRIPT), *options, *([model] if model else []), *args],
         env=env,
+        cwd=cwd or tmp_path,
         input=stdin,
         capture_output=True,
         text=True,
@@ -168,6 +178,77 @@ def test_runs_code_review_on_fable_and_prints_the_review(tmp_path: Path) -> None
     assert argv[argv.index("--permission-prompts") + 1] == "none"
     assert (call.oauth, call.ceiling) == (None, "0")
     assert list((tmp_path / "tmp").iterdir()) == []
+
+
+def test_runs_in_the_current_directory(tmp_path: Path) -> None:
+    here = tmp_path / "here"
+    here.mkdir()
+    _, call = run(tmp_path, "xhigh", cwd=here)
+    assert call is not None
+    assert call.cwd == str(here.resolve())
+
+
+@pytest.mark.parametrize("absolute", ["absolute", "relative"])
+def test_dash_c_runs_the_review_in_that_directory(
+    tmp_path: Path, absolute: str
+) -> None:
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "tree").mkdir(parents=True)
+    target = str(tree) if absolute == "absolute" else "tree"
+    proc, call = run(
+        tmp_path,
+        "xhigh",
+        "--fix",
+        options=("-C", target),
+        extra_env={"CDPATH": str(elsewhere)},
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == REVIEW + "\n"
+    assert call is not None
+    assert call.cwd == str(tree.resolve())
+    assert call.argv[-1] == "/code-review xhigh --fix"
+
+
+def test_dash_c_to_a_directory_named_dash_is_not_the_previous_directory(
+    tmp_path: Path,
+) -> None:
+    dash = tmp_path / "-"
+    dash.mkdir()
+    previous = tmp_path / "previous"
+    previous.mkdir()
+    proc, call = run(
+        tmp_path, "xhigh", options=("-C", "-"), extra_env={"OLDPWD": str(previous)}
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == REVIEW + "\n"
+    assert call is not None
+    assert call.cwd == str(dash.resolve())
+
+
+@pytest.mark.parametrize("name", ["missing", "a-file"])
+def test_dash_c_to_a_missing_directory_is_a_usage_error(
+    tmp_path: Path, name: str
+) -> None:
+    _ = (tmp_path / "a-file").write_text("")
+    proc, call = run(tmp_path, "xhigh", options=("-C", str(tmp_path / name)))
+    assert proc.returncode == 2
+    assert call is None
+    assert f"cannot change to {tmp_path / name}" in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("-C",), ("-C", ""), ("-C", "."), ("-C", ".", "fable"), ("fable", "-C", ".")],
+)
+def test_dash_c_without_its_directory_or_model_is_a_usage_error(
+    tmp_path: Path, args: tuple[str, ...]
+) -> None:
+    proc, call = run(tmp_path, *args, model=None)
+    assert proc.returncode == 2
+    assert call is None
+    assert "review-with" in proc.stderr
 
 
 @pytest.mark.parametrize("level", ["low", "medium", "high", "xhigh", "max"])
@@ -490,6 +571,26 @@ def test_another_provider_sends_the_review_back_to_the_session(
     assert call is None
     assert "run /code-review xhigh --fix in this session instead" in proc.stderr
     assert host not in proc.stderr
+    assert "bring the change here" not in proc.stderr
+
+
+def test_another_provider_cannot_review_the_dash_c_directory(tmp_path: Path) -> None:
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    proc, call = run(
+        tmp_path,
+        "xhigh",
+        "--fix",
+        options=("-C", str(tree)),
+        extra_env={
+            "ANTHROPIC_BASE_URL": "https://api.fireworks.ai/inference",
+            "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
+        },
+    )
+    assert proc.returncode == 3
+    assert call is None
+    assert f"not {tree}: bring the change here" in proc.stderr
+    assert "run /code-review xhigh --fix in this session instead" in proc.stderr
 
 
 @pytest.mark.parametrize("force", ["", "0", "true"])
