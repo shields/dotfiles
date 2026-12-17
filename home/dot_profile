@@ -15,6 +15,9 @@
 # shellcheck shell=sh
 umask 022
 
+# Lima's boot script appends a PATH block to .profile, .bashrc and .zshrc
+# unless "# Lima BEGIN" is already in the file, as it is in this comment.
+
 # The skeleton .profile that Debian installs, which this file replaces, is what
 # puts ~/bin and ~/.local/bin on a bash login shell's PATH; Linuxbrew needs
 # adding too. This is the PATH that .zshenv gives zsh. Bash and zsh set OSTYPE;

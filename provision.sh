@@ -145,15 +145,24 @@ fi
 
 brew update
 
-# Debian gives a new account /etc/skel's .bashrc and .profile, which chezmoi
-# reports as conflicts. Remove one only while it is still the skeleton's copy,
-# so that a file of the user's own stays.
+# Debian gives a new account /etc/skel's .bashrc and .profile, and in a Lima VM
+# Lima's boot script appends a block from "# Lima BEGIN" to "# Lima END" to
+# those and to .zshrc, creating whichever is missing: an account whose home
+# directory existed first has no skeleton copies. Chezmoi reports each file as
+# a conflict. Remove one only while, without Lima's blocks, it is the
+# skeleton's copy or empty, so that a file of the user's own stays. The lines
+# after a "# Lima BEGIN" that no "# Lima END" follows may be the user's, so awk
+# fails there, which under pipefail keeps the file.
 if [[ $os == linux ]]; then
-    for skeleton_name in .bashrc .profile; do
-        skeleton_copy=$HOME/$skeleton_name
-        if [[ -f $skeleton_copy && ! -L $skeleton_copy ]] && cmp -s "/etc/skel/$skeleton_name" "$skeleton_copy"; then
-            rm -- "$skeleton_copy"
-        fi
+    for startup_name in .bashrc .profile .zshrc; do
+        startup_file=$HOME/$startup_name
+        for pristine in "/etc/skel/$startup_name" /dev/null; do
+            if [[ -f $startup_file && ! -L $startup_file ]] &&
+                awk '/^# Lima BEGIN$/ { lima = 1 } !lima { print } /^# Lima END$/ { lima = 0 } END { exit lima }' "$startup_file" |
+                cmp -s "$pristine" -; then
+                rm -- "$startup_file"
+            fi
+        done
     done
 fi
 

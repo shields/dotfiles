@@ -117,9 +117,14 @@ Chezmoi is in the base Brewfile module; on an existing machine, install it
 with `brew install chezmoi` before the first preview. `provision.sh` applies
 these files before installing packages. Both it and `make apply` fail if an
 existing file conflicts, including on the first adoption. Debian starts a new
-account with copies of `/etc/skel/.bashrc` and `/etc/skel/.profile`, so on
-Linux `provision.sh` first removes each one that is still identical to its
-skeleton. After reviewing `make diff`, resolve the differences in the source
+account with copies of `/etc/skel/.bashrc` and `/etc/skel/.profile`, and in a
+Lima VM Lima's boot script appends a block that adds `/usr/sbin` and `/sbin` to
+`PATH` to those and to `.zshrc`, creating whichever is missing. On Linux
+`provision.sh` first removes each of the three that, without those blocks, is
+empty or still identical to its skeleton. The installed `.profile`, `.bashrc`
+and `.zshrc` mention `# Lima BEGIN`, which keeps Lima from appending the block
+to them, so a Lima VM's login shells do not have `/usr/sbin` and `/sbin` on
+`PATH`. After reviewing `make diff`, resolve the differences in the source
 files or use:
 
 ```sh

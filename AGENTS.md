@@ -60,8 +60,13 @@ one, reads `~/.npmrc`. The README lists their source and destination paths.
 of provisioning. Both use this checkout explicitly. Existing conflicts fail,
 including on first adoption; the README describes interactive resolution.
 Debian starts a new account with copies of `/etc/skel/.bashrc` and
-`/etc/skel/.profile`, so on Linux `provision.sh` first removes each one that is
-still identical to its skeleton.
+`/etc/skel/.profile`, and in a Lima VM Lima's boot script appends a block from
+`# Lima BEGIN` to `# Lima END` to those and to `.zshrc`, creating whichever is
+missing. On Linux `provision.sh` first removes each of the three that, without
+those blocks, is empty or still identical to its skeleton; a file with a
+`# Lima BEGIN` that no `# Lima END` follows stays. Lima appends the block on
+every boot to a file that does not contain `# Lima BEGIN`, so the managed
+`.profile`, `.bashrc` and `.zshrc` contain it in a comment.
 Chezmoi reads uncommitted and untracked files in `home/`, so keep only deployable
 configuration there, apart from files that `home/.chezmoiignore` names, such as
 the Emacs `AGENTS.md`, `CLAUDE.md` and `provision.el` that belong beside the

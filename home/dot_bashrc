@@ -14,6 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# Lima's boot script appends a PATH block to .profile, .bashrc and .zshrc
+# unless "# Lima BEGIN" is already in the file, as it is in this comment.
+
 # This entire file is useless if this is a non-interactive shell, so
 # just quit now.
 test -z "$PS1" && return

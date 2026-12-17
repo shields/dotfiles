@@ -2069,24 +2069,43 @@ def remove_skeleton_copies(home: Path, skel: Path) -> None:
     assert result.returncode == 0, result.stderr
 
 
+LIMA_BLOCK = (
+    "# Lima BEGIN\n"
+    "# Make sure iptables and mount.fuse3 are available\n"
+    'PATH="$PATH:/usr/sbin:/sbin"\n'
+    "export PATH\n"
+    "# Lima END\n"
+)
+
+
+@pytest.mark.parametrize("machine", ["debian", "lima"])
 def test_debian_skeleton_copies_give_way_to_the_managed_files(
-    chezmoi: Chezmoi,
+    chezmoi: Chezmoi, machine: str
 ) -> None:
     skel = chezmoi.root / "skel"
     skel.mkdir()
     for name in (".bash_logout", ".bashrc", ".profile"):
         _ = (skel / name).write_text(f"# skeleton {name}\n")
         _ = shutil.copyfile(skel / name, chezmoi.home / name)
+    started = [".bashrc", ".profile"]
+    if machine == "lima":
+        for name in (".bashrc", ".profile", ".zshrc"):
+            with (chezmoi.home / name).open("a") as startup_file:
+                _ = startup_file.write(LIMA_BLOCK)
+        started.append(".zshrc")
     assert chezmoi.run("apply", check=False).returncode != 0
     remove_skeleton_copies(chezmoi.home, skel)
     assert (chezmoi.home / ".bash_logout").exists()
     _ = chezmoi.run("apply")
-    for name in (".bashrc", ".profile"):
+    for name in started:
         source = chezmoi.source / "home" / f"dot_{name.removeprefix('.')}"
         assert (chezmoi.home / name).read_bytes() == source.read_bytes()
 
 
-@pytest.mark.parametrize("kind", ["edited", "symlink", "no skeleton"])
+@pytest.mark.parametrize(
+    "kind",
+    ["edited", "symlink", "no skeleton", "edited with Lima", "unterminated Lima"],
+)
 def test_a_file_that_is_not_the_skeleton_copy_stays(tmp_path: Path, kind: str) -> None:
     home = tmp_path / "home"
     skel = tmp_path / "skel"
@@ -2094,6 +2113,10 @@ def test_a_file_that_is_not_the_skeleton_copy_stays(tmp_path: Path, kind: str) -
     skel.mkdir()
     target = home / ".profile"
     local = "# skeleton\nPATH=$HOME/bin:$PATH\n"
+    if kind == "edited with Lima":
+        local = local.replace("PATH=", LIMA_BLOCK + "PATH=")
+    if kind == "unterminated Lima":
+        local = local.replace("PATH=", "# Lima BEGIN\nPATH=")
     if kind != "no skeleton":
         _ = (skel / ".profile").write_text("# skeleton\n")
     if kind == "symlink":
@@ -2103,6 +2126,26 @@ def test_a_file_that_is_not_the_skeleton_copy_stays(tmp_path: Path, kind: str) -
     remove_skeleton_copies(home, skel)
     assert target.is_symlink() == (kind == "symlink")
     assert target.read_text() == ("# skeleton\n" if kind == "symlink" else local)
+
+
+@pytest.mark.parametrize("blocks", [0, 1, 2])
+def test_a_file_of_only_lima_blocks_goes_where_a_skeleton_exists(
+    tmp_path: Path, blocks: int
+) -> None:
+    home = tmp_path / "home"
+    skel = tmp_path / "skel"
+    home.mkdir()
+    skel.mkdir()
+    _ = (skel / ".profile").write_text("# skeleton\n")
+    target = home / ".profile"
+    _ = target.write_text(LIMA_BLOCK * blocks)
+    remove_skeleton_copies(home, skel)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("name", ["dot_bashrc", "dot_profile", "dot_zshrc"])
+def test_lima_leaves_the_managed_startup_files_alone(name: str) -> None:
+    assert "# Lima BEGIN" in (REPO / "home" / name).read_text()
 
 
 @pytest.mark.parametrize("failure", ["", "conflict", "template"])
