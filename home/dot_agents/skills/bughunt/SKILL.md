@@ -1,6 +1,6 @@
 ---
 name: bughunt
-description: Fan out parallel subagents across a codebase to find and fix bugs — security first, then correctness, then anything else (broken docs, dead code, simplifications). Each slice runs in its own git worktree/branch via the Workflow tool; every fix is reviewed with /code-review <level> --fix and committed with git. Bugs that reach outside a slice are surfaced to the parent to coordinate; design/behavior changes and unclear items are surfaced to the user, never applied. When done, cherry-pick every branch's commits back onto the original branch so each fix stays a distinct commit, then test the whole stack and fix-forward any breakage. Trigger when the user asks to hunt, sweep, or audit a codebase for bugs, or runs /bughunt.
+description: Sweep a codebase for bugs with parallel agents and fix them — security first, then correctness, then stale docs, dead code and simplifications — landing each reviewed fix as its own commit on the current branch, and surfacing design or behavior changes to the user instead of applying them. Trigger when the user asks to hunt, sweep, or audit a codebase for bugs, or runs /bughunt.
 ---
 
 <!--

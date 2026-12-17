@@ -1,6 +1,6 @@
 ---
 name: transcribe
-description: Transcribe local audio files to speaker-attributed text using whisperkit-cli on Apple Silicon. Converts to 16kHz mono WAV, runs Whisper large-v3-turbo with diarization, parses the RTTM-format output into `[Speaker A 0:19] ...` paragraphs, fmt-wraps. Trigger when the user asks to transcribe audio, a podcast, an episode, or a recording.
+description: Transcribe local audio files to speaker-attributed text with whisperkit-cli on Apple Silicon. Trigger when the user asks to transcribe audio, a podcast, an episode, or a recording.
 ---
 
 <!--
@@ -23,7 +23,7 @@ limitations under the License.
 
 Three non-obvious things bite if you skip them, called out below.
 
-These snippets are run via Claude's Bash tool with `$f` set by the caller (an audio basename without extension); they're not standalone shell scripts, so the project's `set -euo pipefail` and absolute-path conventions for `.sh` files don't apply. Section 2 still adds `set -o pipefail` because `sed`/`tr` would otherwise mask a whisperkit-cli failure (see the note there).
+These snippets run through the Bash tool with `$f` set by the caller (an audio basename without extension); they are not standalone shell scripts.
 
 ## 1. Convert to 16kHz mono WAV
 
