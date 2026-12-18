@@ -141,7 +141,7 @@ publisher sets (npm and crates.io stamp the time themselves). Go modules under
 at `@latest` without waiting. As brew bundle
 does, they leave alone a go binary built from a checkout and a crate installed
 from a path, and replace a crate installed from git. ghist and freshl, also the
-owner's own, come from `shields/tap`, whose formulae brew bundle builds without
+owner's own, come from `shields/tap`, whose bottles brew bundle installs without
 that wait.
 When `--remove-modules` drops a module, `dropped_packages_remove` runs before
 the new selection is saved, so a failure leaves the same command to retry it.

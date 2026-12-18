@@ -465,7 +465,9 @@ declared with `restart_service: :changed` in a Brewfile. Cask upgrades run
 separately and exclude Chrome. The macOS Brewfile installs
 `shields/tap/mute-on-lock` with `restart_service: :changed` to start its login
 service and restart it on upgrades. The dev Brewfile installs ghist and freshl
-from the same tap, which builds them from source with Homebrew's Rust.
+from the same tap as bottles, so Homebrew's `rust` formula is not installed. The
+tap has bottles for Apple silicon on macOS 15 and later and for Linux on arm64
+and x86_64; anywhere else, Homebrew builds them from source with its `rust`.
 
 With `dev`, provisioning also uninstalls each rustup toolchain pinned to a
 version or a date, as a project's `rust-toolchain.toml` names one, that nothing
