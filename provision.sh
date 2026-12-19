@@ -182,7 +182,8 @@ repo_only_paths=(
     .codex/README.md .codex/instructions.md
     .emacs.d/AGENTS.md .emacs.d/provision.el
 )
-# Dotfiles that this repository installed once and no longer does.
+# Dotfiles that this repository installed once and no longer does. Keep at
+# least one entry: bash 3.2 expands an empty array as unset under set -u.
 retired_paths=(
     .claude/skills/ty-lsp/.claude-plugin/plugin.json
     .claude/skills/ty-lsp/.lsp.json
@@ -487,7 +488,8 @@ uv run --project "$dotfiles_root" --no-dev python "$dotfiles_root/tools/configur
 if [[ $os == linux ]]; then
     mkdir -p "$HOME/.config/git"
     for credential_url in https://github.com https://gist.github.com; do
-        # A gateway guest keeps cog's helper for github.com in ~/.config/git/config.
+        # A gateway guest uses the helper for github.com that cog sets in
+        # ~/.config/git/config, and this loop would replace it with the gh helper.
         if [[ $credential_url == https://github.com && -f /etc/cog-gateway ]]; then
             continue
         fi

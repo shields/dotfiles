@@ -33,7 +33,9 @@ type Json = dict[str, object]
 TRUSTED_PROJECT = "src/github.com/shields/dotfiles"
 THROWAWAY_MARKER = Path("/etc/cog-throwaway")
 DATA_VOLUME = Path("/Volumes/Data")
-# .zshenv points uv here when the checkouts are on DATA_VOLUME.
+# .zshenv points uv here when the checkouts are on DATA_VOLUME. Codex's
+# worktrees go on that volume too, because uv links packages only within one
+# volume.
 UV_CACHE = str(DATA_VOLUME / "uv-cache.noindex")
 
 

@@ -100,7 +100,8 @@ fi
 # needs here again: with no token it signs in with the machine's own login,
 # which the gateway refuses. On a Mac, c starts the session with the gateway's
 # CA as NODE_EXTRA_CA_CERTS; in a guest, .zshrc exports the token from the file
-# that cog writes.
+# that cog writes. A change to either condition, the CA path or the placeholder
+# needs the same change in c and .zshrc.
 token_file=$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN
 if [[ "${NODE_EXTRA_CA_CERTS:-}" == "$HOME/.local/state/cog/ca.pem" ]] ||
     grep -qxF cog "$token_file" 2>/dev/null; then

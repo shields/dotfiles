@@ -25,6 +25,7 @@ REPO = Path(__file__).resolve().parents[1]
 THROWAWAY_MARKER = "/etc/cog-throwaway"
 GATEWAY_MARKER = "/etc/cog-gateway"
 
+# cog does not check which files read the markers; this list records them.
 READERS = [
     ("home/dot_zshrc", THROWAWAY_MARKER),
     ("home/dot_zshrc", GATEWAY_MARKER),

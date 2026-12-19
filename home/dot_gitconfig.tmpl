@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+{{/* A Mac enrolled in DEP or MDM gets no personal identity, and a failed
+     enrollment query fails the apply. */ -}}
 {{ $personal := eq .chezmoi.username "shields" -}}
 {{ if and $personal (eq .chezmoi.os "darwin") -}}
 {{ $personal = not (regexMatch ": Yes" (output "profiles" "status" "-type" "enrollment")) -}}

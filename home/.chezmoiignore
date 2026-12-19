@@ -16,5 +16,6 @@ bin/clean_downloads.py
 bin/ssh-keygen-keychain
 {{ end }}
 {{ if stat "/etc/cog-gateway" }}
+# cog removes these rules in a gateway guest, and apply would restore them.
 .codex/rules/no-push.rules
 {{ end }}

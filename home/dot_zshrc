@@ -230,7 +230,9 @@ export KUBE_CONFIG_PATH="$HOME/.kube/config"
 
 [[ -z "$TTY" ]] || export GPG_TTY="$TTY"
 
-# Not in .zshenv, which would hand the token to every non-interactive zsh.
+# Not in .zshenv, which would hand the token to every non-interactive zsh. The
+# check at the end of `cog new` tests this export, which is how a guest's Claude
+# Code gets the placeholder.
 if [[ "$OSTYPE" == linux* && -e "$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN" ]]; then
     CLAUDE_CODE_OAUTH_TOKEN="$(<"$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN")" &&
         export CLAUDE_CODE_OAUTH_TOKEN
@@ -500,7 +502,9 @@ _startup_overrides() {
     # On a Mac where cog proxy enable has run, c reaches Anthropic through cog's
     # gateway with an account from its pool, and holds only the placeholder.
     # The proxy URL holds a key, so it goes to claude in the environment of a
-    # subshell and never in an argument.
+    # subshell and never in an argument. The two paths below, the word
+    # "listening " and the placeholder cog are cog's; a change to any needs the
+    # same change in cog.
     c() {
         # Linux skips the file test below: test_the_throwaway_check_forks_nothing
         # allows one -e test there, the marker test in _claude_start.
@@ -551,7 +555,8 @@ _startup_overrides() {
     alias cw='c --worktree'
 
     # The variables go in --settings, where they outrank the env in
-    # ~/.claude/settings.json; exports would not.
+    # ~/.claude/settings.json; exports would not. The key goes as the bearer
+    # token and no other credential is sent: cog's gateway relies on both.
     cg() {
         local REPLY key
         # In a Lima VM the file holds cog's placeholder, which the gateway on

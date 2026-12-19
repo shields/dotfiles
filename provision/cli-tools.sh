@@ -22,7 +22,8 @@
 # npm_install_global and go_install_global replace them afterward. When no
 # version is old enough, they fail and leave brew bundle's version installed.
 # Building a crate runs its build scripts and macros, so cargo_install_global
-# runs before brew bundle.
+# runs before brew bundle. The install functions here return nonzero on any
+# failure; provision.sh calls them where errexit applies so that it stops.
 release_cooldown_days=3
 
 # usage: npm_install_global PACKAGE
@@ -298,6 +299,8 @@ completion_remove_startup_cache() {
 }
 
 # usage: completion_install NAME COMMAND [ARGS...]
+# The completion is written here so that no tool runs at shell startup to
+# generate it.
 completion_install() {
     local name=$1 dir temp
     shift

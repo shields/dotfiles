@@ -82,6 +82,9 @@ install -d -m 755 /etc/claude-code /etc/claude-code/managed-settings.d
 install -m 644 "$(dirname "${BASH_SOURCE[0]}")/claude-model-pricing.json" \
     /etc/claude-code/managed-settings.d/50-model-pricing.json
 # A throwaway VM runs only managed hooks. This one tests the marker each time
-# it runs, because cog writes the marker after provisioning.
+# it runs, because cog writes the marker after provisioning. Claude Code runs
+# there in bypass mode, so the prompts that remain are its own safety checks,
+# such as an rm that could reach the home directory, and no one answers them:
+# the hook denies them at once instead of leaving the session waiting.
 install -m 644 "$(dirname "${BASH_SOURCE[0]}")/claude-throwaway-prompts.json" \
     /etc/claude-code/managed-settings.d/60-throwaway-prompts.json

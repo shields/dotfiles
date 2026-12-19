@@ -180,7 +180,9 @@ fable_usage() {
 # tests it against a pattern, and curl reads it from the environment. A guest
 # reads the file that .zshrc exports CLAUDE_CODE_OAUTH_TOKEN from, because
 # Claude Code withholds that variable from the status line; its system CA bundle
-# already trusts the gateway.
+# already trusts the gateway. cog relies on the proxy URL's shape, on the CA
+# path and on the pool path in pool_status; a change to any needs the same
+# change in cog.
 pool_ca=''
 pool_proxy='^http://cog:[A-Za-z0-9_-]+@\[::1\]:[0-9]+$'
 pooled_session() {
@@ -211,7 +213,9 @@ pooled_session() {
 # The gateway's answer comes from another machine, so an answer whose fields do
 # not have the types that cog's contract gives them, or that has an account whose
 # name is outside cog's account-name pattern, is rejected whole. The pattern ends
-# with \z because $ also matches before a final newline.
+# with \z because $ also matches before a final newline. A gateway that leaves
+# out estimated and holdEstimated is rejected too, so the line shows "pool ??"
+# until cog's install.sh has run again.
 pool_defs='
 def name_ok: type == "string" and test("\\A[a-z0-9][a-z0-9-]{0,31}\\z");
 def ms: type == "number" and . >= 0 and . <= 4e12;
@@ -251,7 +255,10 @@ def valid:
 # capacity and its reset is none. One held at its limit offers nothing until its
 # hold ends, or at all when the gateway estimated the hold's end, and its reset
 # counts from the hold's end. A reset the gateway did not give is none either.
-# With no reset known the horizon is W, by which every window resets.
+# With no reset known the horizon is W, by which every window resets. An
+# account with no reading of a window counts as unused, for Fable even when it
+# has no access to it. It may not be unused: the gateway has no reading just
+# after it restarts, or of use elsewhere.
 # shellcheck disable=SC2016 # jq variables, not shell
 pool_render='
 def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;

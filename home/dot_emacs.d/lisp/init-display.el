@@ -66,6 +66,8 @@ nil or `whitespace-mode' is off.")
 (setq-default whitespace-style
               '(face tabs space-before-tab space-after-tab tab-mark
                 missing-newline-at-eof))
+;; The marker is followed by the tab itself so that the text after it keeps its
+;; tab stop; a tab one column wide therefore advances a full tab width.
 (setopt whitespace-display-mappings
         (mapcar (lambda (mapping)
                   (if (eq (car mapping) 'tab-mark)
