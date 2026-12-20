@@ -187,6 +187,7 @@ repo_only_paths=(
 retired_paths=(
     .claude/skills/ty-lsp/.claude-plugin/plugin.json
     .claude/skills/ty-lsp/.lsp.json
+    .claude/hooks/dependency_guard.py
 )
 
 # Copy the dotfiles that chezmoi does not manage, right after the ones it does:
@@ -204,7 +205,6 @@ copy_paths=(
     ':(exclude).bash_profile'
     ':(exclude).bashrc'
     ':(exclude).claude/CLAUDE.md'
-    ':(exclude).claude/hooks/dependency_guard.py'
     ':(exclude).claude/skills/bughunt'
     ':(exclude).claude/skills/deep-search'
     ':(exclude).claude/skills/transcribe'

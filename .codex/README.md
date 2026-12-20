@@ -95,8 +95,7 @@ form it can read:
 `cf self-update` (also `cf update` and `cf self-upgrade`), `cf init`,
 `cf deploy` and `cf dev` run package managers or project code, which the hook
 does not check. Nor does it look through package runners such as
-`npx cf@latest` or `pnpm dlx cf`: `.claude/settings.json` denies `npx` and
-`bunx` for Claude Code, and Codex has no such rule.
+`npx cf@latest` or `pnpm dlx cf`, and neither agent has a rule against them.
 
 ## Limits of the guardrails
 
@@ -115,7 +114,8 @@ create)"` passes, and no Claude Code deny rule backs the hook for `cf` as one
   does for `git` and `gh`;
 - here-document bodies;
 - commands run by another program: `xargs`, `find -exec`, `make`, `caffeinate`,
-  `env -S`, `sudo -s`, or a script or interpreter that the agent writes.
+  `env -S`, `sudo -s`, a package runner (`npx`, `bunx`, `uvx`, `pnpm dlx`), or a
+  script or interpreter that the agent writes.
   Unwrapping more launchers narrows this gap without closing it.
 
 A limit that holds has to come from what the agent's credentials allow.

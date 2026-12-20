@@ -53,7 +53,30 @@ description.
 
 ## Dependencies
 
-- If a dependency change is refused, don't work around it—stop and report.
+- Rewriting what a mature library already does is a failure, not the safe
+  choice. Look in the standard library and the project's existing
+  dependencies, then use a well-known, maintained library. Write your own only
+  when it is a few lines or the library would dwarf the need.
+- A dependency is still code you have not read: it runs with the user's
+  credentials, and a project that ships it must keep it patched. The same holds
+  for an upgrade, a tool run with `uvx` or `npx`, a `curl | sh` installer, a
+  cloned repository, a container image, a GitHub Action, an MCP server and a
+  plugin. Attackers use typosquatted names, names a model invented, hijacked
+  maintainers, install scripts and releases a few hours old.
+- So before adding or running one, confirm on the registry or the project's own
+  site, not from memory, that the name exists and is the one you mean. Check
+  its maintainer, adoption, release history, license and what it pulls in. Pin
+  an exact version (a commit SHA for an Action), never `@latest`, at least as
+  old as the project's release cooldown, or a week where there is none. For a
+  widely used package this takes a minute and needs no permission.
+- Ask first when you cannot verify the name or its publisher, the package is
+  only months old or little used, its license conflicts with the project's, it
+  is an MCP server or plugin, the code would run as root or unread straight
+  from a download, or the change would loosen a package manager's own
+  safeguards: its registry, release cooldown or install-script setting.
+  Otherwise proceed, and say what you added, which version and why that one.
+- If a permission rule or the user refuses a dependency change, don't work
+  around it—stop and report.
 
 ## Other repositories
 

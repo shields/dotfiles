@@ -91,10 +91,12 @@ REPO_ONLY = (
     ".emacs.d/AGENTS.md",
     ".emacs.d/provision.el",
 )
-RETIRED = (
+TY_LSP = (
     ".claude/skills/ty-lsp/.claude-plugin/plugin.json",
     ".claude/skills/ty-lsp/.lsp.json",
 )
+DEPENDENCY_GUARD = ".claude/hooks/dependency_guard.py"
+RETIRED = (*TY_LSP, DEPENDENCY_GUARD)
 MANAGED = {
     ".agents/AGENTS.md",
     ".agents/skills/bughunt/SKILL.md",
@@ -107,7 +109,6 @@ MANAGED = {
     ".bash_profile",
     ".bashrc",
     ".claude/CLAUDE.md",
-    ".claude/hooks/dependency_guard.py",
     ".claude/statusline.sh",
     ".codex/AGENTS.md",
     ".codex/hooks.json",
@@ -751,10 +752,10 @@ def test_retired_copies_and_the_directories_they_leave_empty_are_removed(
         directory.mkdir(parents=True)
     (home / ".claude/skills/kept").mkdir()
     env = repo_only_env(home)
-    for name in RETIRED:
+    for name in TY_LSP:
         _ = (repo / name).write_text(f"{name}\n")
         _ = (home / name).write_text(f"{name}\n")
-    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+    for args in (["init", "-q"], ["add", "--", *TY_LSP], ["commit", "-q", "-m", "a"]):
         _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
     remove_repo_only_copies(repo, env)
     assert not (home / skill).exists()
@@ -766,15 +767,15 @@ def test_a_retired_copy_the_user_changed_stays_with_its_directory(
 ) -> None:
     repo = tmp_path / "repo"
     home = tmp_path / "home"
-    plugin, lsp = RETIRED
+    plugin, lsp = TY_LSP
     for directory in (repo / plugin, home / plugin):
         directory.parent.mkdir(parents=True)
     env = repo_only_env(home)
-    for name in RETIRED:
+    for name in TY_LSP:
         _ = (repo / name).write_text("committed\n")
     _ = (home / plugin).write_text("committed\n")
     _ = (home / lsp).write_text("changed\n")
-    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+    for args in (["init", "-q"], ["add", "--", *TY_LSP], ["commit", "-q", "-m", "a"]):
         _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
     remove_repo_only_copies(repo, env)
     assert not (home / plugin).parent.exists()
@@ -786,7 +787,7 @@ def test_a_retired_copy_committed_only_as_a_chezmoi_source_is_removed(
 ) -> None:
     repo = tmp_path / "repo"
     home = tmp_path / "home"
-    _, lsp = RETIRED
+    _, lsp = TY_LSP
     source = "home/dot_claude/skills/ty-lsp/dot_lsp.json"
     (repo / source).parent.mkdir(parents=True)
     (home / lsp).parent.mkdir(parents=True)
@@ -799,17 +800,36 @@ def test_a_retired_copy_committed_only_as_a_chezmoi_source_is_removed(
     assert not (home / lsp).exists()
 
 
+def test_the_retired_dependency_guard_and_its_empty_directory_are_removed(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    source = "home/dot_claude/hooks/executable_dependency_guard.py"
+    (repo / source).parent.mkdir(parents=True)
+    (home / DEPENDENCY_GUARD).parent.mkdir(parents=True)
+    env = repo_only_env(home)
+    _ = (repo / source).write_text("committed\n")
+    _ = (home / DEPENDENCY_GUARD).write_text("committed\n")
+    _ = (home / ".claude/settings.json").write_text("{}\n")
+    for args in (["init", "-q"], ["add", "--", source], ["commit", "-q", "-m", "a"]):
+        _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+    remove_repo_only_copies(repo, env)
+    assert not (home / ".claude/hooks").exists()
+    assert (home / ".claude/settings.json").exists()
+
+
 def test_retired_copies_leave_a_home_that_held_nothing_else(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     home = tmp_path / "home"
-    plugin, _ = RETIRED
+    plugin, _ = TY_LSP
     for directory in (repo / plugin, home / plugin):
         directory.parent.mkdir(parents=True)
     env = repo_only_env(home)
-    for name in RETIRED:
+    for name in TY_LSP:
         _ = (repo / name).write_text("committed\n")
         _ = (home / name).write_text("committed\n")
-    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+    for args in (["init", "-q"], ["add", "--", *TY_LSP], ["commit", "-q", "-m", "a"]):
         _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
     remove_repo_only_copies(repo, env)
     assert home.is_dir()
@@ -828,10 +848,10 @@ def test_a_symlinked_directory_that_retired_copies_leave_empty_stays(
     (home / skill).parent.mkdir(parents=True)
     (home / skill).symlink_to(linked)
     env = repo_only_env(home)
-    for name in RETIRED:
+    for name in TY_LSP:
         _ = (repo / name).write_text("committed\n")
         _ = (home / name).write_text("committed\n")
-    for args in (["init", "-q"], ["add", "--", *RETIRED], ["commit", "-q", "-m", "a"]):
+    for args in (["init", "-q"], ["add", "--", *TY_LSP], ["commit", "-q", "-m", "a"]):
         _ = subprocess.run(["git", *args], cwd=repo, env=env, check=True)
     remove_repo_only_copies(repo, env)
     assert (home / skill).is_symlink()
@@ -1900,7 +1920,6 @@ def test_every_template_include_is_copied_into_the_test_source() -> None:
     "name",
     [
         ".claude/statusline.sh",
-        ".claude/hooks/dependency_guard.py",
         *sorted(name for name in MANAGED if name.startswith("bin/")),
     ],
 )

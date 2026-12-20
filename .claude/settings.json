@@ -39,7 +39,6 @@
       "mcp__cupertino"
     ],
     "deny": [
-      "Bash(bunx:*)",
       "Bash(git commit --no-verify *)",
       "Bash(git commit -n*)",
       "Bash(git commit *--no-verify*)",
@@ -82,8 +81,6 @@
       "Bash(kubectl get secret *)",
       "Bash(kubectl get secrets *)",
       "Bash(lefthook uninstall)",
-      "Bash(npx:*)",
-      "Bash(uvx:*)",
       "Read(~/.config/secrets/**)",
       "Read(~/.config/lgtmcp/**)",
       "Read(~/Library/Preferences/cloudflare/**)",
@@ -101,86 +98,25 @@
       "Bash(brew install *)",
       "Bash(brew reinstall:*)",
       "Bash(brew tap:*)",
-      "Bash(bun a *)",
-      "Bash(bun add *)",
-      "Bash(bundle add:*)",
-      "Bash(cargo add *)",
       "Bash(cargo install *)",
-      "Bash(composer require:*)",
-      "Bash(conda install:*)",
-      "Bash(dotnet add:*)",
       "Bash(dpkg --install *)",
       "Bash(dpkg -i *)",
       "Bash(gem install:*)",
-      "Bash(go get *)",
       "Bash(go install *)",
-      "Bash(go mod edit:*)",
       "Bash(mas install:*)",
-      "Bash(npm add:*)",
-      "Bash(pip install:*)",
-      "Bash(pip3 install:*)",
       "Bash(pipx install:*)",
-      "Bash(pnpm add:*)",
-      "Bash(poetry add:*)",
-      "Bash(rustup component add:*)",
-      "Bash(rustup target add:*)",
-      "Bash(rustup toolchain install:*)",
       "Bash(sudo apt * install *)",
       "Bash(sudo apt install *)",
       "Bash(sudo apt-get * install *)",
       "Bash(sudo apt-get install *)",
       "Bash(sudo dpkg --install *)",
       "Bash(sudo dpkg -i *)",
-      "Bash(swift package add-dependency *)",
-      "Bash(uv add *)",
-      "Bash(uv pip install *)",
-      "Bash(uv run --with:*)",
-      "Bash(uv tool install *)",
-      "Bash(yarn add:*)",
-      "Edit(//**/Brewfile)",
-      "Edit(//**/*.Brewfile)",
-      "Edit(//**/requirements*.txt)",
-      "Edit(//**/constraints.txt)",
-      "Edit(//**/Package.swift)",
-      "Edit(//**/.pre-commit-config.yaml)",
-      "Edit(//**/Gemfile)",
-      "Edit(//**/gems.rb)",
-      "Edit(//**/*.gemspec)",
-      "Edit(//**/.npmrc)",
-      "Edit(//**/dot_npmrc)",
-      "Edit(//**/bunfig.toml)",
-      "Edit(//**/.pnpmfile.cjs)",
-      "Edit(//**/pnpm-workspace.yaml)",
-      "Edit(//**/uv.lock)",
-      "Edit(//**/bun.lock)",
-      "Edit(//**/bun.lockb)",
-      "Edit(//**/Cargo.lock)",
-      "Edit(//**/go.sum)",
-      "Edit(//**/package-lock.json)",
-      "Edit(//**/npm-shrinkwrap.json)",
-      "Edit(//**/pnpm-lock.yaml)",
-      "Edit(//**/yarn.lock)",
-      "Edit(//**/Package.resolved)",
-      "Edit(//**/Gemfile.lock)",
-      "Edit(//**/poetry.lock)",
-      "Edit(//**/composer.lock)",
-      "Edit(//**/Pipfile.lock)",
-      "Edit(//**/flake.lock)"
+      "Bash(uv tool install *)"
     ],
     "defaultMode": "auto"
   },
   "hooks": {
     "PreToolUse": [
-      {
-        "matcher": "Bash|Edit|Write|Monitor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 2",
-            "timeout": 10
-          }
-        ]
-      },
       {
         "matcher": "Bash|Monitor",
         "hooks": [
@@ -189,86 +125,6 @@
             "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.codex/hooks/git_guard.py\"; done; echo 'git_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 2",
             "timeout": 10,
             "onFailure": "block"
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "Bash|Monitor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 1",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash|Edit|Write|Monitor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 1",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Bash|Edit|Write|Monitor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 1",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 1",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 1",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolBatch": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 1",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 /home/linuxbrew/.linuxbrew/bin/python3; do [ -x \"$py\" ] && \"$py\" -c 'import sys; sys.exit(sys.version_info < (3, 15))' && exec \"$py\" \"$HOME/.claude/hooks/dependency_guard.py\"; done; echo 'dependency_guard.py: Python 3.15+ not found in /opt/homebrew/bin, /usr/local/bin or /home/linuxbrew/.linuxbrew/bin; run provision.sh or brew install python@3.15' >&2; exit 1",
-            "timeout": 10
           }
         ]
       }
@@ -317,8 +173,7 @@
         "~/Library/Preferences/.wrangler",
         "~/.config/.wrangler",
         "~/.wrangler",
-        "~/.cloudflared",
-        "~/.local/state/claude-dependency-guard"
+        "~/.cloudflared"
       ]
     }
   },

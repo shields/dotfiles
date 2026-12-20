@@ -42,27 +42,14 @@ INTERPRETERS = (
     "/home/linuxbrew/.linuxbrew/bin/python3",
 )
 
-DEPENDENCY_GUARD = ".claude/hooks/dependency_guard.py"
 GIT_GUARD = ".codex/hooks/git_guard.py"
-SOURCES = {
-    DEPENDENCY_GUARD: REPO / "home/dot_claude/hooks/executable_dependency_guard.py",
-    GIT_GUARD: REPO / "home/dot_codex/hooks/git_guard.py",
-}
+GIT_GUARD_SOURCE = REPO / "home/dot_codex/hooks/git_guard.py"
 
 # Codex runs hook commands with $SHELL -lc; Claude Code uses sh -c.
 SHELLS = (
     pytest.param(["/bin/sh", "-c"], id="sh"),
     pytest.param([shutil.which("zsh") or "zsh", "-lc"], id="zsh"),
 )
-
-PYPROJECT = """\
-[project]
-name = "dotfiles"
-version = "0.1.0"
-dependencies = [
-    "pillow>=12.3.0",
-]
-"""
 
 
 @final
@@ -141,10 +128,9 @@ class Sandbox:
         self.home = root / "home"
         self.log = root / "interpreter.log"
         self.log.touch()
-        for script in (DEPENDENCY_GUARD, GIT_GUARD):
-            link = self.home / script
-            link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(SOURCES[script])
+        link = self.home / GIT_GUARD
+        link.parent.mkdir(parents=True)
+        link.symlink_to(GIT_GUARD_SOURCE)
         decoys = root / "decoys"
         decoys.mkdir()
         for name in ("python3", "python3.15", "python"):
@@ -234,33 +220,21 @@ def sandbox(tmp_path: Path) -> Sandbox:
 
 def test_registered_hooks() -> None:
     assert {(hook.agent, hook.event, hook.matcher, hook.script) for hook in HOOKS} == {
-        ("claude", "PreToolUse", "Bash|Edit|Write|Monitor", DEPENDENCY_GUARD),
-        ("claude", "PermissionRequest", "Bash|Monitor", DEPENDENCY_GUARD),
-        ("claude", "PostToolUse", "Bash|Edit|Write|Monitor", DEPENDENCY_GUARD),
-        ("claude", "PostToolUseFailure", "Bash|Edit|Write|Monitor", DEPENDENCY_GUARD),
-        ("claude", "Stop", "", DEPENDENCY_GUARD),
-        ("claude", "SubagentStop", "", DEPENDENCY_GUARD),
-        ("claude", "PostToolBatch", "", DEPENDENCY_GUARD),
-        ("claude", "SessionEnd", "", DEPENDENCY_GUARD),
         ("claude", "PreToolUse", "Bash|Monitor", GIT_GUARD),
         ("codex", "PreToolUse", "^Bash$", GIT_GUARD),
     }
-    assert len(HOOKS) == 10
+    assert len(HOOKS) == 2
 
 
-def missing_interpreter_exit(hook: Hook) -> int:
-    # Exit 2 blocks the tool call on PreToolUse, which a missing interpreter must
-    # do. On the other events it would keep Claude from stopping, halt the
-    # agentic loop or hand stderr to Claude, so they exit 1, which reports the
-    # error to the user.
-    return 2 if hook.event == "PreToolUse" else 1
+# Exit 2 blocks the tool call on PreToolUse, which a missing interpreter must do.
+MISSING_INTERPRETER_EXIT = 2
 
 
 @pytest.mark.parametrize("hook", HOOKS, ids=label)
 def test_command_lists_the_expected_interpreters(hook: Hook) -> None:
     candidates = re.findall(r"/[\w/.+-]*/python[\w.]*\b", hook.command)
     assert candidates == list(INTERPRETERS)
-    assert hook.command.rstrip().endswith(f"exit {missing_interpreter_exit(hook)}")
+    assert hook.command.rstrip().endswith(f"exit {MISSING_INTERPRETER_EXIT}")
     for lookup in ("/usr/bin/env", "PATH", ".local"):
         assert lookup not in hook.command
 
@@ -292,7 +266,7 @@ def test_first_compatible_interpreter_runs(
     result = sandbox.run(shell, command, bash(hook, "git status"))
     assert result.stdout == ""
     if expected is None:
-        assert result.returncode == missing_interpreter_exit(hook)
+        assert result.returncode == MISSING_INTERPRETER_EXIT
         assert sandbox.resolved() == []
         assert "Python 3.15+ not found" in result.stderr
         assert Path(hook.script).name in result.stderr
@@ -401,35 +375,6 @@ def test_git_guard_allows_monitor(
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
-def test_dependency_guard_asks_about_a_new_dependency(
-    sandbox: Sandbox, tmp_path: Path
-) -> None:
-    (hook,) = [
-        hook
-        for hook in HOOKS
-        if hook.agent == "claude"
-        and hook.script == DEPENDENCY_GUARD
-        and hook.event == "PreToolUse"
-    ]
-    manifest = tmp_path / "pyproject.toml"
-    _ = manifest.write_text(PYPROJECT)
-    edit = {
-        "file_path": str(manifest),
-        "old_string": '    "pillow>=12.3.0",',
-        "new_string": '    "pillow>=12.3.0",\n    "requests>=2",',
-    }
-    command = substituted(hook, sandbox.install(("exec", "missing", "missing")))
-    result = sandbox.run(["/bin/sh", "-c"], command, payload(hook, "Edit", edit))
-    assert result.returncode == 0, result.stderr
-    decision = decision_of(result)
-    assert decision["permissionDecision"] == "ask"
-    assert "Dependency guard failed" not in decision["permissionDecisionReason"]
-    edit["new_string"] = '    "pillow>=12.3.0",\n    # no new dependency'
-    result = sandbox.run(["/bin/sh", "-c"], command, payload(hook, "Edit", edit))
-    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
-    assert sandbox.resolved() == ["slot0", "slot0"]
-
-
 def claude_settings() -> dict[str, dict[str, object]]:
     return cast("dict[str, dict[str, object]]", json.loads(CLAUDE_SETTINGS.read_text()))
 
@@ -467,12 +412,7 @@ def test_claude_sandbox_is_enforced_and_narrow() -> None:
     filesystem = cast("dict[str, list[str]]", sandbox["filesystem"])
     # .zshrc evals files from ~/.cache/zsh, so ~/.cache must not be writable.
     assert sorted(filesystem["allowWrite"]) == sorted(ALLOW_WRITE)
-    # The dependency guard's lock lives in its state directory, and a sandboxed
-    # command that holds the lock keeps the guard from judging a call.
-    assert filesystem["denyRead"] == [
-        *CREDENTIAL_DIRECTORIES,
-        "~/.local/state/claude-dependency-guard",
-    ]
+    assert filesystem["denyRead"] == list(CREDENTIAL_DIRECTORIES)
     network = cast("dict[str, object]", sandbox["network"])
     assert network == {
         "allowLocalBinding": True,
@@ -560,16 +500,7 @@ def test_claude_blocks_when_the_git_guard_fails() -> None:
     assert [handler["onFailure"] for handler in handlers] == ["block"]
 
 
-INSTALL_ASK = {
-    "Edit(//**/*.Brewfile)",
-    "Edit(//**/Gemfile)",
-    "Edit(//**/gems.rb)",
-    "Edit(//**/*.gemspec)",
-    "Edit(//**/.npmrc)",
-    "Edit(//**/dot_npmrc)",
-    "Edit(//**/bunfig.toml)",
-    "Edit(//**/.pnpmfile.cjs)",
-    "Edit(//**/pnpm-workspace.yaml)",
+MACHINE_INSTALL_ASK = {
     *(
         f"Bash({sudo}{command})"
         for sudo in ("", "sudo ")
@@ -582,9 +513,27 @@ INSTALL_ASK = {
             "dpkg --install *",
         )
     ),
+    "Bash(brew install *)",
+    "Bash(brew reinstall:*)",
+    "Bash(brew tap:*)",
+    "Bash(cargo install *)",
+    "Bash(gem install:*)",
+    "Bash(go install *)",
+    "Bash(mas install:*)",
+    "Bash(pipx install:*)",
+    "Bash(uv tool install *)",
 }
 
 
-def test_claude_asks_before_installing_packages() -> None:
+def test_claude_asks_only_before_installs_that_change_the_machine() -> None:
     ask = cast("dict[str, list[str]]", claude_settings()["permissions"])["ask"]
-    assert set(ask) >= INSTALL_ASK
+    assert len(ask) == len(MACHINE_INSTALL_ASK)
+    assert set(ask) == MACHINE_INSTALL_ASK
+
+
+def test_claude_has_no_rule_against_package_runners() -> None:
+    # .codex/README.md says that neither agent has one.
+    permissions = cast("dict[str, list[str]]", claude_settings()["permissions"])
+    runners = tuple(f"Bash({name}" for name in ("npx", "bunx", "uvx", "pnpm dlx"))
+    rules = [*permissions["deny"], *permissions["ask"]]
+    assert [rule for rule in rules if rule.startswith(runners)] == []
