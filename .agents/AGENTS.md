@@ -51,6 +51,33 @@ whole sentences and every fact that reader needs. Docstrings and docs describe
 the present, as comments do; what changed belongs in the commit message or PR
 description.
 
+## Simplicity
+
+Value simplicity highly: fewer moving parts, less code, nothing speculative.
+Everything you add is something a later reader must understand and maintain, so
+prefer deleting to adding, and add no option, abstraction or configuration
+until something needs it. That covers the tests, docs and CI a change adds,
+your own process (no subagent, workflow, script or scaffolding the task does
+not need), and the instructions, skills and subagent briefs you write.
+
+Error handling, security checks, tests of the behavior you change, required
+reviews and the facts a reader needs are part of the need, never complexity to
+cut, and using a mature library is simpler than writing your own.
+
+For a major task, one that adds a feature or component or changes several
+files, but not for a small or mechanical edit:
+
+- Before starting, find the simplest design that meets the need. If a much
+  simpler one differs from what was asked, such as dropping a requirement that
+  costs most of the work, say what it is and what it gives up, and ask before
+  building. Where no one can answer (you are a subagent, or the session is
+  unattended), build what was asked and put the simpler option in your report.
+- After finishing, before any code review or commit, reread the whole change
+  for what the need does not require and for scaffolding left behind. Make the
+  simplifications that stay inside the task, and report those that would
+  change scope or behavior instead of making them. If you find none, say
+  nothing about it.
+
 ## Dependencies
 
 - Rewriting what a mature library already does is a failure, not the safe
