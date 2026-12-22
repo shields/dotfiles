@@ -23,7 +23,7 @@
       "Bash(gh workflow view *)",
       "Bash(git add *)",
       "Bash(go doc *)",
-      "Bash(go mod tidy:*)",
+      "Bash(go mod tidy)",
       "WebSearch",
       "mcp__cupertino"
     ],
