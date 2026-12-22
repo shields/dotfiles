@@ -25,9 +25,6 @@
       "Bash(go doc *)",
       "Bash(go mod tidy:*)",
       "WebSearch",
-      "Bash(make coverage)",
-      "Bash(make lint)",
-      "Bash(make test)",
       "mcp__cupertino"
     ],
     "deny": [
