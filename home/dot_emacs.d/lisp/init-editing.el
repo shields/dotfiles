@@ -127,11 +127,26 @@
 (use-package apheleia
   :config
   (apheleia-global-mode 1)
-  ;; Replace black with ruff, and gofmt with goimports.
+  ;; bun fmt takes its options from the repo's bunfig.toml, found from its
+  ;; working directory upward, but reads .prettierignore only in that
+  ;; directory. So it runs in the nearest directory with a .prettierignore, or
+  ;; else in the buffer's, which is where apheleia runs formatters.
+  (setf (alist-get 'bun-fmt apheleia-formatters)
+        '("bun" "fmt" "--no-script"
+          (when-let* ((dir (locate-dominating-file default-directory
+                                                   ".prettierignore")))
+            (list "--cwd" (expand-file-name dir)))
+          "--stdin-filepath" filepath))
+  ;; Replace black with ruff, gofmt with goimports, and Prettier with bun fmt.
+  ;; Bun cannot format Ruby or Svelte, which need Prettier plugins.
   (dolist (el apheleia-mode-alist)
     (pcase (cdr el)
       ('black (setf (cdr el) 'ruff))
-      ('gofmt (setf (cdr el) 'goimports)))))
+      ('gofmt (setf (cdr el) 'goimports))
+      ((and (pred symbolp)
+            (app symbol-name (pred (string-prefix-p "prettier")))
+            (guard (not (memq (cdr el) '(prettier-ruby prettier-svelte)))))
+       (setf (cdr el) 'bun-fmt)))))
 
 (use-package editorconfig
   :config

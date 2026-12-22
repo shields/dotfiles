@@ -3,6 +3,11 @@
 # Kept byte for byte as moby/profiles releases it.
 tools/moby-seccomp-default.json
 
+# Bun formats TOML only when it finds no Prettier config in the checkout or in a
+# directory above it, so a check that covered TOML would pass or fail by where
+# the checkout is.
+*.toml
+
 # uv and pytest write a .gitignore inside their own directories, which Prettier
 # does not read.
 .venv/

@@ -33,11 +33,10 @@ limitations under the License.
   added to the script, not a skip. Zsh tests have no skip mechanism; keep it
   that way. `tools/cf-version` pins cf; bump it by hand. `zizmor.yml` audits
   the workflows.
-- **Formatting**: `make lint` runs `prettier --check .` and `make fmt` runs
-  `prettier --write .`, so both cover every file type Prettier supports natively
-  (not TOML, which needs a plugin) except what `.gitignore` and
-  `.prettierignore` list. A Prettier bump that changes the output fails CI until
-  `make fmt` is run.
+- **Formatting**: `make lint` runs `bun fmt --check` and `make fmt` runs
+  `bun fmt`, so both cover every file type Bun's formatter supports except what
+  `.gitignore` and `.prettierignore` list, which includes TOML. A Bun bump that
+  changes the output fails CI until `make fmt` is run.
 - **Fonts**: `tools/create_nerd_commit_mono.sh` rebuilds the Nerd Font in
   `home/private_Library/private_Fonts/` from `commit-mono/` (checked by
   `make test`)

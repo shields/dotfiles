@@ -14,8 +14,6 @@
 
 .PHONY: setup ci-tools build diff apply test test-zsh test-python test-linux lint lint-ts lint-python lint-shell fmt fmt-check run bench bench-startup
 
-PRETTIER_SOURCES = .
-
 # Shell scripts to lint and format with shellcheck and shfmt. zsh files
 # (home/dot_zshrc, home/dot_zshenv, home/dot_zprofile,
 # home/exact_dot_zsh.d/*.zsh, tests/*.zsh) and vendored files
@@ -44,7 +42,7 @@ SHELL_SOURCES = \
 	home/bin/executable_zpl-print
 
 build:
-	bun run tsc --noEmit
+	bun check
 
 # A CI runner has no ~/.npmrc, which is what sets ignore-scripts elsewhere.
 setup:
@@ -103,12 +101,12 @@ lint-shell:
 	shellcheck --exclude=SC1091 $(SHELL_SOURCES)
 
 fmt-check:
-	bun run prettier --check $(PRETTIER_SOURCES)
+	bun fmt --check
 	uv run ruff format --check
 	shfmt -i 4 -d $(SHELL_SOURCES)
 
 fmt:
-	bun run prettier --write $(PRETTIER_SOURCES)
+	bun fmt
 	uv run ruff format
 	shfmt -i 4 -w $(SHELL_SOURCES)
 
