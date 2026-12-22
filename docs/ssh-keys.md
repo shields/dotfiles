@@ -71,6 +71,13 @@ To set it up, with the YubiKey's serial number from `ykman list`:
    ```
 
 The first use after plugging the YubiKey in asks for the PIN, and every use
-waits for a touch. If the YubiKey is not plugged in, ssh reports
+waits for a touch. If that YubiKey is not plugged in, even with another
+OpenPGP card attached, ssh reports
 `Load key "~/.ssh/yubikey.pub": invalid format`, because gpg-agent offers no
 matching key and ssh then tries the public key file as a private key.
+`gpg --card-status` shows the serial number of the card gpg-agent is using.
+
+A host that also authorizes `~/.ssh/id_rsa` can be reached without the YubiKey
+with `ssh -P keychain HOST`: the tag on the command line takes precedence over
+the one in `~/.ssh/config.d`, so ssh uses the Keychain key through the system
+ssh-agent.
