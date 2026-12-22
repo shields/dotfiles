@@ -26,8 +26,6 @@
       "Bash(git stash *)",
       "Bash(go doc *)",
       "Bash(go mod tidy:*)",
-      "Bash(* --version)",
-      "Bash(* --help *)",
       "WebSearch",
       "Bash(make coverage)",
       "Bash(make lint)",
