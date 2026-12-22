@@ -633,6 +633,23 @@ def test_claude_token_is_exported_from_its_file_only_on_linux(
     assert value == expected
 
 
+def test_claude_token_stays_out_of_a_startup_trace(shell: Shell) -> None:
+    shell.set_ostype(LINUX)
+    shell.write(".config/secrets/CLAUDE_CODE_OAUTH_TOKEN", "oauth-token-value\n")
+    result = subprocess.run(
+        [ZSH, "-xic", f"{PRINTENV} CLAUDE_CODE_OAUTH_TOKEN"],
+        env=shell.env,
+        cwd=shell.home,
+        capture_output=True,
+        text=True,
+        timeout=TIMEOUT,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "oauth-token-value\n"
+    assert "oauth-token-value" not in result.stderr
+
+
 def test_rustup_and_python_come_from_the_homebrew_prefix(shell: Shell) -> None:
     prefix = shell.use_homebrew()
     shell.env["PATH"] = "/usr/bin:/bin"
@@ -1363,6 +1380,26 @@ def test_agents_keep_the_cloudflare_token_out_of_the_interactive_shell(
         f'{launcher} -p hi; print -r -- "$CLOUDFLARE_API_TOKEN ${{REPLY-unset}}"'
     )
     assert after == f"{USERS_OWN_TOKEN} unset"
+
+
+@pytest.mark.parametrize("launcher", CLOUDFLARE_LAUNCHERS)
+def test_agents_keep_their_keys_out_of_a_trace(shell: Shell, launcher: str) -> None:
+    stub_claude(shell, LINUX, marker=False)
+    stub_codex(shell)
+    shell.write(".config/secrets/FIREWORKS_API_KEY", f"{FIREWORKS_KEY}\n")
+    shell.write(".config/secrets/CLOUDFLARE_API_TOKEN", f"{CLOUDFLARE_TOKEN}\n")
+    result = shell.run(f"setopt xtrace; {launcher} -p hi")
+    assert result.returncode == 0, result.stderr
+    assert "> _export_secret CLOUDFLARE_API_TOKEN REPLY" in result.stderr
+    output = result.stdout + result.stderr
+    assert CLOUDFLARE_TOKEN not in output
+    assert FIREWORKS_KEY not in output
+    agent = "codex" if launcher == "cx" else "claude"
+    assert cloudflare_seen(shell, agent)["CLOUDFLARE_API_TOKEN"] == CLOUDFLARE_TOKEN
+    if launcher == "cg":
+        assert "> _export_secret ANTHROPIC_AUTH_TOKEN REPLY" in result.stderr
+        seen = credentials_seen_by_claude(shell)
+        assert seen["ANTHROPIC_AUTH_TOKEN"] == FIREWORKS_KEY
 
 
 @pytest.mark.parametrize("launcher", ["c", "cg"])

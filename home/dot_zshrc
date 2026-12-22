@@ -234,8 +234,12 @@ export KUBE_CONFIG_PATH="$HOME/.kube/config"
 # check at the end of `cog new` tests this export, which is how a guest's Claude
 # Code gets the placeholder.
 if [[ "$OSTYPE" == linux* && -e "$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN" ]]; then
-    CLAUDE_CODE_OAUTH_TOKEN="$(<"$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN")" &&
-        export CLAUDE_CODE_OAUTH_TOKEN
+    # A trace would print the token.
+    () {
+        setopt localoptions noxtrace
+        CLAUDE_CODE_OAUTH_TOKEN="$(<"$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN")" &&
+            export CLAUDE_CODE_OAUTH_TOKEN
+    }
 fi
 if [[ "$OSTYPE" == linux* && -f /etc/cog-gateway ]]; then
     export GH_TOKEN=cog
@@ -439,7 +443,7 @@ _startup_overrides() {
     # Sets REPLY to ~/.config/secrets/NAME, trimmed as cog's secret installer
     # trims it, so that the file which cog installs in a VM works here too.
     _read_secret() {
-        setopt localoptions extendedglob
+        setopt localoptions extendedglob noxtrace
         local secret_file=$HOME/.config/secrets/$2
         REPLY=$(<"$secret_file") || return 1
         REPLY=${${REPLY//$'\r'/}##[[:space:]]##}
@@ -449,6 +453,13 @@ _startup_overrides() {
             print -ru2 -- "$1: $secret_file must hold only the $3"
             return 1
         fi
+    }
+    # usage: _export_secret NAME VARIABLE
+    # Exports NAME with VARIABLE's value, if it has one. The caller passes the
+    # variable's name, since a trace prints every argument with its value.
+    _export_secret() {
+        setopt localoptions noxtrace
+        [[ -z ${(P)2} ]] || export "$1=${(P)2}"
     }
     # usage: _agent_run LAUNCHER COMMAND [ARGS...]
     # An agent's cf acts only with the API token in
@@ -466,7 +477,7 @@ _startup_overrides() {
         (
             unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CF_API_TOKEN CF_API_KEY CF_EMAIL \
                 CLOUDFLARE_API_HEADERS CLOUDFLARE_ACCESS_CLIENT_{ID,SECRET} WRANGLER_CF_AUTHORIZATION_TOKEN
-            [[ -z $REPLY ]] || export CLOUDFLARE_API_TOKEN=$REPLY
+            _export_secret CLOUDFLARE_API_TOKEN REPLY
             "$@"
         )
     }
@@ -576,11 +587,10 @@ _startup_overrides() {
     # ~/.claude/settings.json; exports would not. The key goes as the bearer
     # token and no other credential is sent: cog's gateway relies on both.
     cg() {
-        local REPLY key
+        local REPLY
         # In a Lima VM the file holds cog's placeholder, which the gateway on
         # the Mac replaces with the key.
         _read_secret cg FIREWORKS_API_KEY 'Fireworks API key' || return 1
-        key=$REPLY
         local model='accounts/fireworks/models/glm-5p3[1m]' slot
         local settings_env="\"ANTHROPIC_BASE_URL\":\"https://api.fireworks.ai/inference\",\"CLAUDE_CODE_SUBAGENT_MODEL\":\"$model\",\"CLAUDE_CODE_SUBAGENT_MODEL_FORCE\":\"1\""
         for slot in OPUS SONNET HAIKU FABLE; do
@@ -590,7 +600,7 @@ _startup_overrides() {
             # Claude Code would send these to Fireworks, or choose another provider.
             unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_CUSTOM_HEADERS \
                 CLAUDE_CODE_USE_{BEDROCK,VERTEX,FOUNDRY,ANTHROPIC_AWS,ANTHROPIC_GOOGLE_CLOUD,MANTLE}
-            export ANTHROPIC_AUTH_TOKEN=$key
+            _export_secret ANTHROPIC_AUTH_TOKEN REPLY
             _claude_start cg ",\"env\":{$settings_env}" "$@"
         )
     }
