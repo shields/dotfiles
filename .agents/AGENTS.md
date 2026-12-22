@@ -26,9 +26,16 @@ changed since the knowledge cutoff. Current versions (update as needed):
 - Go: 1.27
 
 Do not add, remove, or modify license, copyright, or authorship information in
-any way unless explicitly told to. Exception: when a file is copyright Michael
-Shields and you make substantive changes to it, update the copyright year to
-include the current year (e.g. `2025-2026`, or `2024, 2026` if discontiguous).
+any way unless explicitly told to, with two exceptions:
+
+- In a project whose files carry a license header naming Michael Shields as
+  the copyright holder, give a new file that you write for it the same
+  header, if the file can hold comments: in its comment syntax, placed as the
+  other files place it, with the current year. Leave out vendored, copied and
+  generated files, and kinds of file that the project keeps without a header.
+- When a file is copyright Michael Shields and you make substantive changes to
+  it, update the copyright year to include the current year (e.g.
+  `2025-2026`, or `2024, 2026` if discontiguous).
 
 Code comments: the default is none. Write one only for a non-obvious _why_ that
 someone reading the file alone needs, in the present tense. It must read
