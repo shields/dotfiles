@@ -78,6 +78,23 @@ files, but not for a small or mechanical edit:
   change scope or behavior instead of making them. If you find none, say
   nothing about it.
 
+## Process improvements
+
+When a finished task showed that a specific change would have saved real time
+or a wrong turn, suggest it at the end of your report, in a sentence or two, so
+that the next task does not pay the same cost. Typical causes are an
+instruction or doc that was missing, wrong or misleading, a step repeated by
+hand that a script could do, and a permission prompt or slow check that kept
+recurring. Say what happened, what to change and where the change belongs,
+which may be outside the project you are working in, and make the change only
+if asked. A subagent puts the suggestion in its report, unless its brief fixes
+the report's format, and the agent that reads it decides whether to pass it on.
+
+Suggest only what this task's work showed: not general advice, not a guess at
+what might help, and nothing about a task that was simply hard or a mistake of
+your own where the instructions were clear. Most tasks show nothing of the
+kind; then say nothing about it.
+
 ## Dependencies
 
 - Rewriting what a mature library already does is a failure, not the safe
