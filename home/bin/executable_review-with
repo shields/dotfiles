@@ -35,138 +35,147 @@
 
 set -euo pipefail
 
-usage() {
-    echo "usage: review-with [-C DIR] MODEL LEVEL [ARG...]" >&2
-    exit 2
-}
-dir=
-if [[ ${1:-} == -C ]]; then
-    (($# >= 2)) || usage
-    dir=$2
-    [[ -n $dir ]] || usage
-    # cd takes a bare - for $OLDPWD.
-    [[ $dir != - ]] || dir=./-
-    shift 2
-fi
-(($# >= 2)) || usage
-model=$1
-shift
-case "$model" in
-fable | opus | sonnet) ;;
-*)
-    echo "review-with: the model must be fable, opus or sonnet, not $model" >&2
-    exit 2
-    ;;
-esac
-case "$1" in
-low | medium | high | xhigh | max) ;;
-*)
-    echo "review-with: the level must be low, medium, high, xhigh or max, not $1" >&2
-    exit 2
-    ;;
-esac
-base_url=${ANTHROPIC_BASE_URL:-}
-# A session such as cg's reaches another provider and forces its subagents, and
-# so /code-review, onto that provider's model. Where its sandbox keeps that
-# provider's key from its commands, a new session here would send the machine's
-# own Anthropic login to that provider.
-if [[ -n $base_url && $base_url != https://api.anthropic.com && $base_url != https://api.anthropic.com/* ]]; then
-    if [[ ${CLAUDE_CODE_SUBAGENT_MODEL_FORCE:-} == 1 ]]; then
-        if [[ -n $dir ]]; then
-            echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use, and /code-review in this session reviews its own directory, not $dir: bring the change here and run /code-review $* in this session instead" >&2
-        else
-            echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use: run /code-review $* in this session instead" >&2
-        fi
-        exit 3
+# Bash reads a script as it runs it, so an edit to this file during a review
+# would change the commands still to come. Bash reads this group whole before
+# running any of it, and the group ends by exiting.
+{
+    usage() {
+        echo "usage: review-with [-C DIR] MODEL LEVEL [ARG...]" >&2
+        exit 2
+    }
+    dir=
+    if [[ ${1:-} == -C ]]; then
+        (($# >= 2)) || usage
+        dir=$2
+        [[ -n $dir ]] || usage
+        # cd takes a bare - for $OLDPWD.
+        [[ $dir != - ]] || dir=./-
+        shift 2
     fi
-    echo "review-with: ANTHROPIC_BASE_URL names another host, and a new claude session would send its credentials there" >&2
-    exit 2
-fi
-if ! command -v jq >/dev/null; then
-    echo "review-with: jq is not installed" >&2
-    exit 2
-fi
-if [[ -z ${HOME:-} ]]; then
-    echo "review-with: HOME is not set" >&2
-    exit 2
-fi
-if [[ -n $dir ]] && ! CDPATH='' cd -- "$dir" 2>/dev/null; then
-    echo "review-with: cannot change to $dir" >&2
-    exit 2
-fi
+    (($# >= 2)) || usage
+    model=$1
+    shift
+    case "$model" in
+    fable | opus | sonnet) ;;
+    *)
+        echo "review-with: the model must be fable, opus or sonnet, not $model" >&2
+        exit 2
+        ;;
+    esac
+    case "$1" in
+    low | medium | high | xhigh | max) ;;
+    *)
+        echo "review-with: the level must be low, medium, high, xhigh or max, not $1" >&2
+        exit 2
+        ;;
+    esac
+    base_url=${ANTHROPIC_BASE_URL:-}
+    # A session such as cg's reaches another provider and forces its subagents,
+    # and so /code-review, onto that provider's model. Where its sandbox keeps
+    # that provider's key from its commands, a new session here would send the
+    # machine's own Anthropic login to that provider.
+    if [[ -n $base_url && $base_url != https://api.anthropic.com && $base_url != https://api.anthropic.com/* ]]; then
+        if [[ ${CLAUDE_CODE_SUBAGENT_MODEL_FORCE:-} == 1 ]]; then
+            if [[ -n $dir ]]; then
+                echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use, and /code-review in this session reviews its own directory, not $dir: bring the change here and run /code-review $* in this session instead" >&2
+            else
+                echo "review-with: ANTHROPIC_BASE_URL names another provider, which this session's subagents already use: run /code-review $* in this session instead" >&2
+            fi
+            exit 3
+        fi
+        echo "review-with: ANTHROPIC_BASE_URL names another host, and a new claude session would send its credentials there" >&2
+        exit 2
+    fi
+    if ! command -v jq >/dev/null; then
+        echo "review-with: jq is not installed" >&2
+        exit 2
+    fi
+    if [[ -z ${HOME:-} ]]; then
+        echo "review-with: HOME is not set" >&2
+        exit 2
+    fi
+    if [[ -n $dir ]] && ! CDPATH='' cd -- "$dir" 2>/dev/null; then
+        echo "review-with: cannot change to $dir" >&2
+        exit 2
+    fi
 
-# Claude Code withholds CLAUDE_CODE_OAUTH_TOKEN from the commands it runs. A
-# session through cog's gateway holds the placeholder token cog, which claude
-# needs here again: with no token it signs in with the machine's own login,
-# which the gateway refuses. On a Mac, .zshrc's _cog_proxied, which c and claude
-# call, starts the session with the gateway's CA as NODE_EXTRA_CA_CERTS; in a
-# guest, .zshrc exports the token from the file that cog writes. A change to
-# either condition, the CA path or the placeholder needs the same change in
-# .zshrc.
-token_file=$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN
-if [[ "${NODE_EXTRA_CA_CERTS:-}" == "$HOME/.local/state/cog/ca.pem" ]] ||
-    grep -qxF cog "$token_file" 2>/dev/null; then
-    export CLAUDE_CODE_OAUTH_TOKEN=cog
-fi
+    # Claude Code withholds CLAUDE_CODE_OAUTH_TOKEN from the commands it runs. A
+    # session through cog's gateway holds the placeholder token cog, which
+    # claude needs here again: with no token it signs in with the machine's own
+    # login, which the gateway refuses. On a Mac, .zshrc's _cog_proxied, which c
+    # and claude call, starts the session with the gateway's CA as
+    # NODE_EXTRA_CA_CERTS; in a guest, .zshrc exports the token from the file
+    # that cog writes. A change to either condition, the CA path or the
+    # placeholder needs the same change in .zshrc.
+    token_file=$HOME/.config/secrets/CLAUDE_CODE_OAUTH_TOKEN
+    if [[ "${NODE_EXTRA_CA_CERTS:-}" == "$HOME/.local/state/cog/ca.pem" ]] ||
+        grep -qxF cog "$token_file" 2>/dev/null; then
+        export CLAUDE_CODE_OAUTH_TOKEN=cog
+    fi
 
-output=$(mktemp)
-cleanup() {
-    local pid
-    for pid in $(jobs -p); do
-        kill "$pid" 2>/dev/null || true
-    done
-    rm -f "$output"
+    # macOS mktemp ignores TMPDIR unless it is given a template.
+    output=$(mktemp "${TMPDIR:-/tmp}/review-with.XXXXXX")
+    # shellcheck disable=SC2329 # The EXIT trap calls it.
+    cleanup() {
+        local pid
+        for pid in $(jobs -p); do
+            kill "$pid" 2>/dev/null || true
+        done
+        rm -f "$output"
+    }
+    trap cleanup EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    # A level other than low starts background agents, which claude -p otherwise
+    # stops after a time limit. The script waits for claude as a background job
+    # because bash runs a trap only after a foreground command ends, and a
+    # signal to this script has to stop claude at once.
+    CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude -p --model opus \
+        --settings "{\"env\":{\"CLAUDE_CODE_SUBAGENT_MODEL\":\"$model\"}}" \
+        --permission-prompts none --output-format json \
+        "/code-review $*" </dev/null >"$output" &
+    status=0
+    wait "$!" || status=$?
+
+    # With verbose output on, claude prints an array of messages, and a session
+    # that waits for background agents writes a result message for each turn it
+    # ends. The review can be in any of them, so the script prints the text of
+    # all of them.
+    frames=$(jq -c 'if type == "array" then .[] else . end | select(type == "object" and .type == "result")' "$output" 2>/dev/null) || frames=
+    if [[ -z $frames ]]; then
+        echo "review-with: claude exited $status without a result message:" >&2
+        cat "$output" >&2
+        exit 1
+    fi
+
+    fail() {
+        echo "review-with: $1" >&2
+        jq -r '(.result, .errors[]?, (select(.is_error != false) | .subtype)) | strings | select(test("\\S"))' <<<"$frames" >&2
+        exit 1
+    }
+
+    errors=$(jq -s 'map(select(.is_error != false)) | length' <<<"$frames")
+    denied=$(jq -rs '[.[].permission_denials[]? | .tool_name? // "unnamed"] | unique | join(", ")' <<<"$frames")
+    models=$(jq -rs '[.[].modelUsage | objects | keys[]] | unique | join(", ")' <<<"$frames")
+    # Claude Code calls Haiku for small tasks of its own, and the usage leaves
+    # out the calls that start the review, so every other model is the review's.
+    others=$(jq -rs --arg m "$model" '[.[].modelUsage | objects | keys[] | select(contains($m) or contains("haiku") | not)] | unique | join(", ")' <<<"$frames")
+    review=$(jq -rs 'map(.result | select(type == "string" and test("\\S"))) | join("\n\n")' <<<"$frames")
+
+    if ((status != 0 || errors != 0)); then
+        fail "the review failed (claude exited $status)"
+    fi
+    if [[ $models != *"$model"* || -n $others ]]; then
+        fail "the review did not run on $model; models used: ${models:-none}"
+    fi
+    if [[ -z $review ]]; then
+        fail "the review has no text"
+    fi
+    if [[ -n $denied ]]; then
+        echo "review-with: the review session was denied these tool calls: $denied" >&2
+    fi
+    printf '%s\n' "$review"
+    exit
 }
-trap cleanup EXIT
-trap 'exit 129' HUP
-trap 'exit 130' INT
-trap 'exit 143' TERM
-
-# A level other than low starts background agents, which claude -p otherwise
-# stops after a time limit. The script waits for claude as a background job
-# because bash runs a trap only after a foreground command ends, and a signal to
-# this script has to stop claude at once.
-CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude -p --model opus \
-    --settings "{\"env\":{\"CLAUDE_CODE_SUBAGENT_MODEL\":\"$model\"}}" \
-    --permission-prompts none --output-format json \
-    "/code-review $*" </dev/null >"$output" &
-status=0
-wait "$!" || status=$?
-
-# With verbose output on, claude prints an array of messages, and a session that
-# waits for background agents writes a result message for each turn it ends. The
-# review can be in any of them, so the script prints the text of all of them.
-frames=$(jq -c 'if type == "array" then .[] else . end | select(type == "object" and .type == "result")' "$output" 2>/dev/null) || frames=
-if [[ -z $frames ]]; then
-    echo "review-with: claude exited $status without a result message:" >&2
-    cat "$output" >&2
-    exit 1
-fi
-
-fail() {
-    echo "review-with: $1" >&2
-    jq -r '(.result, .errors[]?, (select(.is_error != false) | .subtype)) | strings | select(test("\\S"))' <<<"$frames" >&2
-    exit 1
-}
-
-errors=$(jq -s 'map(select(.is_error != false)) | length' <<<"$frames")
-denied=$(jq -rs '[.[].permission_denials[]? | .tool_name? // "unnamed"] | unique | join(", ")' <<<"$frames")
-models=$(jq -rs '[.[].modelUsage | objects | keys[]] | unique | join(", ")' <<<"$frames")
-# Claude Code calls Haiku for small tasks of its own, and the usage leaves out
-# the calls that start the review, so every other model is the review's.
-others=$(jq -rs --arg m "$model" '[.[].modelUsage | objects | keys[] | select(contains($m) or contains("haiku") | not)] | unique | join(", ")' <<<"$frames")
-review=$(jq -rs 'map(.result | select(type == "string" and test("\\S"))) | join("\n\n")' <<<"$frames")
-
-if ((status != 0 || errors != 0)); then
-    fail "the review failed (claude exited $status)"
-fi
-if [[ $models != *"$model"* || -n $others ]]; then
-    fail "the review did not run on $model; models used: ${models:-none}"
-fi
-if [[ -z $review ]]; then
-    fail "the review has no text"
-fi
-if [[ -n $denied ]]; then
-    echo "review-with: the review session was denied these tool calls: $denied" >&2
-fi
-printf '%s\n' "$review"

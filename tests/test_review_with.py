@@ -48,6 +48,12 @@ trap ': >"$TERMINATED"; kill "$sleeper"; exit 0' TERM
 wait "$sleeper"
 """
 
+GATED_CLAUDE = """#!/bin/sh
+: >"$STARTED"
+while [ ! -e "$RELEASE" ]; do sleep 0.05; done
+cat "$FAKE_OUTPUT"
+"""
+
 REVIEW = "m.py:3 — important — the loop skips xs[0]."
 FABLE = "claude-fable-5-2"
 
@@ -467,6 +473,7 @@ def test_a_signal_ends_the_review_session(tmp_path: Path) -> None:
     )
     try:
         wait_for(started)
+        assert len(list((tmp_path / "tmp").iterdir())) == 1
         os.kill(process.pid, signal.SIGTERM)
         stdout, _ = process.communicate(timeout=TIMEOUT)
         wait_for(terminated)
@@ -477,6 +484,43 @@ def test_a_signal_ends_the_review_session(tmp_path: Path) -> None:
     assert process.returncode == 128 + signal.SIGTERM
     assert stdout == ""
     assert list((tmp_path / "tmp").iterdir()) == []
+
+
+def test_an_edit_to_the_script_during_a_review_does_not_change_it(
+    tmp_path: Path,
+) -> None:
+    script = tmp_path / "review-with"
+    _ = script.write_text(SCRIPT.read_text())
+    script.chmod(0o755)
+    bin_dir = install_claude(tmp_path, GATED_CLAUDE)
+    started = tmp_path / "started"
+    release = tmp_path / "release"
+    fake_output = tmp_path / "output"
+    _ = fake_output.write_text(json.dumps(frame()))
+    process = subprocess.Popen(
+        [str(script), "fable", "high"],
+        env={
+            **environment(tmp_path, bin_dir),
+            "STARTED": str(started),
+            "RELEASE": str(release),
+            "FAKE_OUTPUT": str(fake_output),
+        },
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        wait_for(started)
+        with script.open("w") as rewritten:
+            _ = rewritten.write("echo edited; exit 9\n" * 1000)
+        release.touch()
+        stdout, stderr = process.communicate(timeout=TIMEOUT)
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            process.kill()
+        _ = process.wait()
+    assert (process.returncode, stdout, stderr) == (0, REVIEW + "\n", "")
 
 
 @pytest.mark.parametrize(
