@@ -48,6 +48,7 @@
       "Bash(git -c * push*)",
       "Bash(git --git-dir* push*)",
       "Bash(git --work-tree* push*)",
+      "Bash(git diff *--output*)",
       "Bash(gh api *-X DELETE*)",
       "Bash(gh api *-XDELETE*)",
       "Bash(gh api *--method DELETE*)",
