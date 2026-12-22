@@ -22,8 +22,6 @@
       "Bash(gh workflow list *)",
       "Bash(gh workflow view *)",
       "Bash(git add *)",
-      "Bash(git diff *)",
-      "Bash(git stash *)",
       "Bash(go doc *)",
       "Bash(go mod tidy:*)",
       "WebSearch",
