@@ -37,6 +37,25 @@ limitations under the License.
   `bun fmt`, so both cover every file type Bun's formatter supports except what
   `.gitignore` and `.prettierignore` list, which includes TOML. A Bun bump that
   changes the output fails CI until `make fmt` is run.
+- **Bun**: `package.json` pins Bun as the exact optional dependencies
+  `@oven/bun-darwin-aarch64`, `@oven/bun-linux-aarch64` and
+  `@oven/bun-linux-x64`, and `bun install` installs the one for the machine.
+  The Makefile runs it as `$(BUN)` and puts it first on `PATH` for the scripts
+  it runs, and a target that needs Bun depends on `bun-install`, a phony target
+  that runs `bun install` on every make and changes nothing when the install is
+  current. It first checks that `packageManager` equals this machine's pin and
+  that the pin exists, and fails before installing anything otherwise. It runs
+  `bun install` with a Bun from outside `node_modules` unless the installed
+  build is current, so that the install never runs a build it replaces, and
+  then checks the installed build's version, so that a download that failed is
+  caught. A damaged build fails with a message to remove
+  `node_modules/@oven/BUILD/package.json` and run make again, then
+  `bun pm cache rm` if that fails. Nothing in `node_modules` is deleted. Never add the `bun` package: its binary comes from a postinstall
+  script, which an ignore-scripts setting skips, and the stub it leaves in
+  `node_modules/.bin` shadows Bun.
+  `packageManager` in `package.json` equals the three packages' version and is
+  what CI's `setup-bun` installs to run the first `bun install`. Renovate
+  updates the three packages, `packageManager` and `@types/bun` together.
 - **Fonts**: `tools/create_nerd_commit_mono.sh` rebuilds the Nerd Font in
   `home/private_Library/private_Fonts/` from `commit-mono/` (checked by
   `make test`)

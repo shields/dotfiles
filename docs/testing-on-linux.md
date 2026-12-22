@@ -21,8 +21,8 @@ directory outside the repository with `tools/stage_tree.sh`, which includes
 files that are not yet committed and scans them with gitleaks. It then builds
 `tools/linux-test.Dockerfile` for the machine's own architecture with that
 directory as the context, which runs `./provision.sh` just as on a Linux box,
-and finally runs `bun install --frozen-lockfile` and
-`make actions-lock-install test lint` in the image as an unprivileged user. The
+and finally runs `make actions-lock-install test lint` in the image as an
+unprivileged user, which installs the locked dependencies first. The
 image also has the cf that `tools/cf-version` pins, as CI does, and any skipped
 test fails the run. It fails if any step fails.
 

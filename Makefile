@@ -12,6 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+.DEFAULT_GOAL := build
+
+# package.json pins Bun as its platform builds. Recipes run this machine's as
+# $(BUN) because GNU Make 3.81, which macOS ships, finds a recipe's command on
+# the PATH it started with; the scripts that recipes run get the exported PATH.
+BUN_BUILD := bun-$(shell uname -sm | LC_ALL=C tr 'A-Z ' 'a-z-' | sed 's/arm64/aarch64/; s/x86_64/x64/')
+BUN := $(CURDIR)/node_modules/@oven/$(BUN_BUILD)/bin/bun
+BUN_VERSION := $(or $(shell sed -n 's/.*"@oven\/$(BUN_BUILD)":[[:space:]]*"\([^"]*\)".*/\1/p' package.json),none)
+export PATH := $(dir $(BUN)):$(PATH)
+
+# Every target that runs Bun depends on bun-install, which runs on every make:
+# bun install finds what is out of date and changes nothing otherwise. bun.lock
+# is a prerequisite because, with no lockfile, bun install --frozen-lockfile
+# installs whatever it resolves and succeeds. CI bootstraps from packageManager,
+# so it must equal the pinned version. The install runs the pinned build when it
+# is current and otherwise a Bun from outside node_modules, since the build it
+# replaces may be broken or too old to read bun.lock. Its report goes to stderr
+# so that stdout carries only the output of the targets that depend on it. bun
+# install only warns when a download fails and keeps an older build, so the
+# version is checked afterwards. The recipe deletes nothing in node_modules,
+# since another make's install may be writing the build.
+.PHONY: bun-install
+bun-install: bun.lock
+	@grep -q '"packageManager":[[:space:]]*"bun@$(BUN_VERSION)"' package.json || { echo "package.json must pin @oven/$(BUN_BUILD) and set packageManager to bun@ that version." >&2; exit 1; }
+	@if test "$$($(BUN) --version 2>/dev/null)" = "$(BUN_VERSION)"; then $(BUN) install --frozen-lockfile >&2; else PATH='$(subst ','\'',$(subst $(dir $(BUN)):,,$(PATH)))' bun install --frozen-lockfile >&2; fi
+	@test "$$($(BUN) --version 2>/dev/null)" = "$(BUN_VERSION)" || { echo "bun install did not install Bun $(BUN_VERSION) at $(BUN). Remove node_modules/@oven/$(BUN_BUILD)/package.json and run make again; if that fails, run bun pm cache rm first." >&2; exit 1; }
+
 .PHONY: setup ci-tools build diff apply test test-zsh test-python test-linux lint lint-ts lint-python lint-shell fmt fmt-check run bench bench-startup
 
 # Shell scripts to lint and format with shellcheck and shfmt. zsh files
@@ -41,12 +68,10 @@ SHELL_SOURCES = \
 	home/bin/executable_ssh-keygen-keychain \
 	home/bin/executable_zpl-print
 
-build:
-	bun check
+build: bun-install
+	$(BUN) check
 
-# A CI runner has no ~/.npmrc, which is what sets ignore-scripts elsewhere.
-setup:
-	bun install --frozen-lockfile --ignore-scripts
+setup: bun-install
 	uv sync --locked
 
 ci-tools:
@@ -66,7 +91,7 @@ test-zsh:
 	zsh tests/test_ghfork.zsh
 	zsh tests/test_wt.zsh
 
-test-python:
+test-python: bun-install
 	uv run pytest
 
 MODULES ?= dev
@@ -85,12 +110,12 @@ test-linux:
 	    tools/moby-seccomp-default.json >"$$stage/seccomp.json"; \
 	docker build --build-arg "MODULES=$(MODULES)" -t "$(LINUX_IMAGE)" -f tools/linux-test.Dockerfile "$$stage/tree"; \
 	docker run --rm --security-opt "seccomp=$$stage/seccomp.json" --security-opt systempaths=unconfined \
-	    --env DOTFILES_FAIL_ON_SKIP=1 "$(LINUX_IMAGE)" zsh -c 'bun install --frozen-lockfile && make actions-lock-install test lint'
+	    --env DOTFILES_FAIL_ON_SKIP=1 "$(LINUX_IMAGE)" zsh -c 'make actions-lock-install test lint'
 
 lint: actions-lock-verify-local fmt-check lint-ts lint-python lint-shell
 
-lint-ts:
-	bun run eslint .
+lint-ts: bun-install
+	$(BUN) run eslint .
 
 lint-python:
 	uv run ruff check
@@ -100,18 +125,18 @@ lint-python:
 lint-shell:
 	shellcheck --exclude=SC1091 $(SHELL_SOURCES)
 
-fmt-check:
-	bun fmt --check
+fmt-check: bun-install
+	$(BUN) fmt --check
 	uv run ruff format --check
 	shfmt -i 4 -d $(SHELL_SOURCES)
 
-fmt:
-	bun fmt
+fmt: bun-install
+	$(BUN) fmt
 	uv run ruff format
 	shfmt -i 4 -w $(SHELL_SOURCES)
 
-run:
-	bun run tools/color-palette.ts
+run: bun-install
+	$(BUN) run tools/color-palette.ts
 
 bench:
 	zsh tools/bench_wt.zsh

@@ -1,5 +1,6 @@
 {
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "dependencies": {
     "colorjs.io": "0.7.1"
   },
@@ -19,5 +20,10 @@
     "test:ghfork": "zsh tests/test_ghfork.zsh",
     "test:git-add-upstream": "zsh tests/test_git_add_upstream.zsh",
     "test:wt": "zsh tests/test_wt.zsh"
+  },
+  "optionalDependencies": {
+    "@oven/bun-darwin-aarch64": "1.5.0",
+    "@oven/bun-linux-aarch64": "1.5.0",
+    "@oven/bun-linux-x64": "1.5.0"
   }
 }
