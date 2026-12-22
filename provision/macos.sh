@@ -277,6 +277,16 @@ macos_emacs_app() {
     rm -rf /Applications/Emacs.app
     # Per the emacs-plus instructions:
     osascript -e 'tell application "Finder" to make alias file to posix file "/opt/homebrew/opt/emacs-plus@31/Emacs.app" at posix file "/Applications" with properties {name:"Emacs.app"}'
+
+    # Emacs Client.app opens a file with `emacsclient -c -a '' -n`. A default
+    # for a parent type such as public.text does not reach the types that
+    # conform to it, so each extension is listed. Launch Services refuses a
+    # default for public.data, so files without an extension keep TextEdit.
+    swift provision/default-app.swift "/opt/homebrew/opt/emacs-plus@31/Emacs Client.app" \
+        bash c cc cfg cjs conf cpp css diff el fish go h hpp ini java js json \
+        jsonc jsonl jsx kt lock log lua m markdown md mjs mk mm nix org patch \
+        pl proto py pyi rb rs rst scss sh sql sum swift tex text tf tmpl toml \
+        ts tsx txt work xml yaml yml zsh
 }
 
 macos_finish() {
