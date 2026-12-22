@@ -131,7 +131,13 @@ class Shell:
         self.output = bytearray()
         self.pid = 0
         self.fd = -1
-        self.env = dict(os.environ)
+        # The stubs record these, so a failing assertion would print the
+        # developer's own credentials.
+        self.env = {
+            name: value
+            for name, value in os.environ.items()
+            if name not in {*PROVIDER_NAMES, *CLOUDFLARE_NAMES, *PROXY_NAMES}
+        }
         self.env.update(
             HOME=str(home),
             ZDOTDIR=str(home),
@@ -147,7 +153,6 @@ class Shell:
             "ZSH_COMPDUMP",
             "STARSHIP_CONFIG",
             "__CF_USER_TEXT_ENCODING",
-            "CLAUDE_CODE_OAUTH_TOKEN",
             "EDITOR",
             "GPG_TTY",
             "HOMEBREW_PREFIX",
@@ -884,8 +889,6 @@ UNUSABLE_PROXY_FILES = {
 def stub_cog(
     shell: Shell, says: str | None = "listening on [::1]:17443 as an-id"
 ) -> None:
-    for name in PROXY_NAMES:
-        _ = shell.env.pop(name, None)
     (shell.home / "bin").mkdir(exist_ok=True)
     executable(shell.home / "bin/cog", COG_STUB)
     if says is None:
@@ -899,14 +902,23 @@ def proxy_seen_by_claude(shell: Shell) -> dict[str, str]:
     return dict(line.split("=", 1) for line in lines)
 
 
-def test_c_uses_cogs_proxy_on_a_mac_where_it_is_enabled(shell: Shell) -> None:
+PROXIED_LAUNCHERS = ["c", "claude"]
+
+
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
+def test_launcher_uses_cogs_proxy_on_a_mac_where_it_is_enabled(
+    shell: Shell, launcher: str
+) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell)
     shell.write(PROXY_FILE, f"{PROXY_URL}\n")
-    _ = shell.run_command("c -p 'two words'")
+    _ = shell.run_command(f"{launcher} -p 'two words'")
     argv = (shell.home / "claude-args").read_text().splitlines()
-    tmpdir = (shell.home / "claude-tmpdir").read_text()
-    assert argv == [*SANDBOXED_CLAUDE, sandbox_settings(tmpdir), "-p", "two words"]
+    if launcher == "c":
+        tmpdir = (shell.home / "claude-tmpdir").read_text()
+        assert argv == [*SANDBOXED_CLAUDE, sandbox_settings(tmpdir), "-p", "two words"]
+    else:
+        assert argv == ["-p", "two words"]
     assert (shell.home / "cog-args").read_text().splitlines() == ["proxy", "status"]
     assert proxy_seen_by_claude(shell) == {
         "HTTPS_PROXY": PROXY_URL,
@@ -954,82 +966,99 @@ def test_c_replaces_the_inherited_settings_that_claude_code_reads_first(
     }
 
 
-def test_c_drops_every_other_credential_and_provider_switch_behind_the_proxy(
-    shell: Shell,
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
+def test_launcher_drops_every_other_credential_and_provider_switch_behind_the_proxy(
+    shell: Shell, launcher: str
 ) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell)
     shell.write(PROXY_FILE, f"{PROXY_URL}\n")
     for name in PROVIDER_NAMES:
         shell.env[name] = f"inherited-{name}"
-    _ = shell.run_command("c -p hi")
+    _ = shell.run_command(f"{launcher} -p hi")
     seen = credentials_seen_by_claude(shell)
     assert seen.pop("CLAUDE_CODE_OAUTH_TOKEN") == "cog"
     assert set(seen.values()) == {"unset"}
 
 
-def test_c_keeps_the_proxy_out_of_the_interactive_shell(shell: Shell) -> None:
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
+def test_launcher_keeps_the_proxy_out_of_the_interactive_shell(
+    shell: Shell, launcher: str
+) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell)
     shell.write(PROXY_FILE, f"{PROXY_URL}\n")
     assert (
-        shell.run_command(f"c -p hi && {SHOW_PROXY_ENV}") == "unset unset unset unset"
+        shell.run_command(f"{launcher} -p hi && {SHOW_PROXY_ENV}")
+        == "unset unset unset unset"
     )
 
 
-def test_c_returns_the_status_of_claude_behind_the_proxy(shell: Shell) -> None:
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
+def test_launcher_returns_the_status_of_claude_behind_the_proxy(
+    shell: Shell, launcher: str
+) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell)
     shell.write(PROXY_FILE, f"{PROXY_URL}\n")
     shell.env["CLAUDE_STUB_STATUS"] = "7"
-    assert shell.run("c -p hi").returncode == 7
+    assert shell.run(f"{launcher} -p hi").returncode == 7
 
 
-def test_c_keeps_the_key_out_of_a_trace(shell: Shell) -> None:
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
+def test_launcher_keeps_the_key_out_of_a_trace(shell: Shell, launcher: str) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell)
     shell.write(PROXY_FILE, f"{PROXY_URL}\n")
-    result = shell.run("setopt xtrace; c -p hi")
+    result = shell.run(f"setopt xtrace; {launcher} -p hi")
     assert result.returncode == 0, result.stderr
     assert "k" * 43 not in result.stdout + result.stderr
     assert (shell.home / "claude-args").exists()
 
 
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
 @pytest.mark.parametrize(
     "says", [None, "off", "", "listening", "not listening on anything"]
 )
-def test_c_refuses_to_start_behind_a_proxy_that_is_not_listening(
-    shell: Shell, says: str | None
+def test_launcher_refuses_to_start_behind_a_proxy_that_is_not_listening(
+    shell: Shell, launcher: str, says: str | None
 ) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell, says)
     shell.write(PROXY_FILE, f"{PROXY_URL}\n")
-    result = shell.run("c -p hi")
+    result = shell.run(f"{launcher} -p hi")
     assert result.returncode == 1
+    assert result.stderr.splitlines()[-1].startswith(f"{launcher}: ")
     assert ("made up" if says is None else "proxy-url") in result.stderr
     assert "cog proxy disable" in result.stderr
     assert PROXY_URL not in result.stdout + result.stderr
     assert not (shell.home / "claude-args").exists()
 
 
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
 @pytest.mark.parametrize(
     "content", UNUSABLE_PROXY_FILES.values(), ids=list(UNUSABLE_PROXY_FILES)
 )
-def test_c_refuses_a_proxy_file_that_does_not_hold_only_the_url(
-    shell: Shell, content: str
+def test_launcher_refuses_a_proxy_file_that_does_not_hold_only_the_url(
+    shell: Shell, launcher: str, content: str
 ) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell)
     shell.write(PROXY_FILE, content)
-    result = shell.run("c -p hi")
+    result = shell.run(f"{launcher} -p hi")
     assert result.returncode == 1
-    assert "must hold only the proxy URL" in result.stderr
+    assert f"{launcher}: {shell.home}/{PROXY_FILE} must hold only the proxy URL" in (
+        result.stderr
+    )
     assert PROXY_URL not in result.stdout + result.stderr
     assert not (shell.home / "claude-args").exists()
 
 
+@pytest.mark.parametrize("launcher", PROXIED_LAUNCHERS)
 @pytest.mark.parametrize("kind", ["directory", "dangling-link"])
-def test_c_refuses_a_proxy_path_that_cannot_be_read(shell: Shell, kind: str) -> None:
+def test_launcher_refuses_a_proxy_path_that_cannot_be_read(
+    shell: Shell, launcher: str, kind: str
+) -> None:
     stub_claude(shell, DARWIN, marker=False)
     stub_cog(shell)
     path = shell.home / PROXY_FILE
@@ -1039,12 +1068,13 @@ def test_c_refuses_a_proxy_path_that_cannot_be_read(shell: Shell, kind: str) -> 
     else:
         path.symlink_to(shell.home / "missing")
     result = shell.run(
-        'zshexit() { print -r -- $ZSH_SUBSHELL >> "$HOME/exits" }; c -p hi'
+        f'zshexit() {{ print -r -- $ZSH_SUBSHELL >> "$HOME/exits" }}; {launcher} -p hi'
     )
     assert result.returncode == 1
+    assert f"{launcher}: cannot read {shell.home}/{PROXY_FILE}" in result.stderr
     assert not (shell.home / "claude-args").exists()
-    # Only the main shell's exit runs the hook: one that ran in c's subshell
-    # would stop the git prompt watcher of the interactive shell.
+    # Only the main shell's exit runs the hook: one that ran in _cog_proxied's
+    # subshell would stop the git prompt watcher of the interactive shell.
     assert (shell.home / "exits").read_text().split() == ["0"]
 
 
@@ -1060,6 +1090,67 @@ def test_c_leaves_cog_alone_without_its_proxy_file_and_off_the_mac(
     assert not (shell.home / "cog-args").exists()
     assert set(proxy_seen_by_claude(shell).values()) == {"unset"}
     assert set(credentials_seen_by_claude(shell).values()) == {"unset"}
+
+
+@pytest.mark.parametrize(("ostype", "enabled"), [(DARWIN, False), (LINUX, True)])
+def test_claude_is_plain_claude_without_the_proxy_file_and_off_the_mac(
+    shell: Shell, ostype: str, *, enabled: bool
+) -> None:
+    stub_claude(shell, ostype, marker=False)
+    stub_cog(shell)
+    if enabled:
+        shell.write(PROXY_FILE, f"{PROXY_URL}\n")
+    inherited = {
+        name: f"inherited-{name}" for name in PROVIDER_NAMES + CLOUDFLARE_NAMES
+    }
+    shell.env.update(inherited)
+    _ = shell.run_command("claude --resume 'an id'")
+    assert (shell.home / "claude-args").read_text().splitlines() == [
+        "--resume",
+        "an id",
+    ]
+    assert not (shell.home / "cog-args").exists()
+    assert set(proxy_seen_by_claude(shell).values()) == {"unset"}
+    assert credentials_seen_by_claude(shell) == inherited
+
+
+def test_command_claude_bypasses_the_proxy(shell: Shell) -> None:
+    stub_claude(shell, DARWIN, marker=False)
+    stub_cog(shell)
+    shell.write(PROXY_FILE, f"{PROXY_URL}\n")
+    _ = shell.run_command("command claude -p hi")
+    assert not (shell.home / "cog-args").exists()
+    assert set(proxy_seen_by_claude(shell).values()) == {"unset"}
+
+
+def test_claude_stays_the_binary_in_a_shell_that_is_not_interactive(
+    shell: Shell,
+) -> None:
+    # Claude Code's shell snapshot sources .zshrc in such a shell, and the
+    # sandbox that runs agents' commands cannot read the proxy file.
+    stub_claude(shell, DARWIN, marker=False)
+    result = subprocess.run(
+        [ZSH, "-c", 'source "$ZDOTDIR/.zshrc"; whence -w claude'],
+        env=shell.env,
+        cwd=shell.home,
+        capture_output=True,
+        text=True,
+        timeout=TIMEOUT,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "claude: command"
+
+
+def test_sourcing_zshrc_again_replaces_a_claude_alias_on_the_mac(
+    shell: Shell,
+) -> None:
+    shell.set_ostype(DARWIN)
+    zshrc = shlex.quote(str(REPO / "home/dot_zshrc"))
+    result = shell.run_command(
+        f"alias claude=claude-elsewhere; source {zshrc}; whence -w claude"
+    )
+    assert result == "claude: function"
 
 
 @pytest.mark.parametrize("ostype", [LINUX, DARWIN])
@@ -1294,7 +1385,7 @@ def test_the_throwaway_check_forks_nothing(
     trace = [
         line
         for line in result.stderr.splitlines()
-        if line.startswith(("+_claude_start:", f"+{launcher}:"))
+        if line.startswith(("+_claude_start:", "+_cog_proxied:", f"+{launcher}:"))
     ]
     checks = [line for line in trace if "[[" in line and "-e" in line]
     assert len(checks) == 1, trace

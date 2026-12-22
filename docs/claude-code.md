@@ -37,24 +37,27 @@ rates, because provisioning installs `provision/claude-model-pricing.json` as a
 managed-settings drop-in, which takes `sudo` once on a Mac. On GLM, Claude
 Code's WebSearch, image input and fast mode do not work.
 
-## `c` through `cog`'s proxy on a Mac
+## `c` and `claude` through `cog`'s proxy on a Mac
 
-On a Mac, `cog proxy enable` makes `c` reach Anthropic through the gateway with
-an account from its pool, and `cog proxy disable` returns `c` to the Mac's own
-login. `c` does not start while the proxy is not listening. The gateway serves
-only port 443: a connection to another port fails, as does git over ssh from a
-sandboxed command. A host named in `NO_PROXY` is connected to directly, on any
-port; `c` adds `github.com`, and for another host you export `NO_PROXY` naming
-it before `c`, which keeps it.
+On a Mac, `cog proxy enable` makes `c`, and a `claude` command that an
+interactive shell runs, reach Anthropic through the gateway with an account from
+its pool, and `cog proxy disable` returns them to the Mac's own login. Neither
+starts while the proxy is not listening. `command claude` starts Claude Code
+without the proxy, as does a `claude` that a script, Claude Code's Bash tool or
+another program such as `caffeinate` starts. The gateway serves only port 443: a
+connection to another port fails, as does git over ssh from a sandboxed command.
+A host named in `NO_PROXY` is connected to directly, on any port; `c` and
+`claude` add `github.com`, and for another host you export `NO_PROXY` naming it
+before you start either, which keeps it.
 
 A program outside the sandbox inherits the proxy settings, including the proxy
 URL's key. To call the API it must trust the gateway's CA (curl needs
 `--cacert ~/.local/state/cog/ca.pem`) or read `NODE_EXTRA_CA_CERTS`, and a
 `claude` it starts needs `CLAUDE_CODE_OAUTH_TOKEN=cog` or `HTTPS_PROXY` unset.
-Claude Code treats that token as an inference-only login, so a `c` session has
-no Remote Control, Claude in Chrome, background sessions or `/ultrareview`;
-plain `claude` has them. cog's `docs/claude-on-the-mac.md` lists the other
-limits.
+Claude Code treats that token as an inference-only login, so a session behind
+the proxy has no Remote Control, Claude in Chrome, background sessions or
+`/ultrareview`; `command claude` has them. cog's `docs/claude-on-the-mac.md`
+lists the other limits.
 
 ## The status line in a pooled session
 

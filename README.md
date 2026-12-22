@@ -210,8 +210,8 @@ checks this repository's side and holds the list of files that read the markers.
 - [docs/whitespace-display.md](docs/whitespace-display.md): the markers that
   Emacs and Vim draw for soft wraps, tabs, trailing spaces and no-break spaces,
   and what the pager marks.
-- [docs/claude-code.md](docs/claude-code.md): `cg`, `c` through `cog`'s proxy
-  on a Mac, and the status line in a pooled session.
+- [docs/claude-code.md](docs/claude-code.md): `cg`; `c` and `claude` through
+  `cog`'s proxy on a Mac; and the status line in a pooled session.
 - [docs/testing-on-linux.md](docs/testing-on-linux.md): `make test-linux`,
   which provisions a Debian 13 image in Docker and runs the tests in it.
 - [docs/provisioning.md](docs/provisioning.md): how `provision.sh` installs the

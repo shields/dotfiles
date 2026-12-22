@@ -499,32 +499,28 @@ _startup_overrides() {
         (( $#nonempty )) || rmdir -- "$tmpdir"
         return $exit_code
     }
-    # On a Mac where cog proxy enable has run, c reaches Anthropic through cog's
-    # gateway with an account from its pool, and holds only the placeholder.
-    # The proxy URL holds a key, so it goes to claude in the environment of a
-    # subshell and never in an argument. The two paths below, the word
-    # "listening " and the placeholder cog are cog's; a change to any needs the
-    # same change in cog.
-    c() {
-        # Linux skips the file test below: test_the_throwaway_check_forks_nothing
-        # allows one -e test there, the marker test in _claude_start.
-        if [[ $OSTYPE != darwin* ]]; then
-            _claude_start c '' "$@"
-            return
-        fi
-        local proxy_file=$HOME/.config/secrets/cog/proxy-url proxy_state
+    # usage: _cog_proxied LAUNCHER COMMAND [ARGS...]
+    # On a Mac where cog proxy enable has run, COMMAND reaches Anthropic through
+    # cog's gateway with an account from its pool, and holds only the
+    # placeholder. The proxy URL holds a key, so it goes to claude in the
+    # environment of a subshell and never in an argument. The two paths below,
+    # the word "listening " and the placeholder cog are cog's; a change to any
+    # needs the same change in cog.
+    _cog_proxied() {
+        local launcher=$1 proxy_file=$HOME/.config/secrets/cog/proxy-url proxy_state
+        shift
         if [[ ! -e $proxy_file && ! -L $proxy_file ]]; then
-            _claude_start c '' "$@"
+            "$@"
             return
         fi
         # With HTTPS_PROXY set, a proxy that does not listen would leave claude
         # and everything it starts with no HTTPS at all.
         proxy_state=$(cog proxy status) || {
-            print -ru2 -- "c: cog proxy status failed with $proxy_file in place: run cog proxy enable to repair it, or cog proxy disable (or delete the file if cog is gone) for the Mac's own login"
+            print -ru2 -- "$launcher: cog proxy status failed with $proxy_file in place: run cog proxy enable to repair it, or cog proxy disable (or delete the file if cog is gone) for the Mac's own login"
             return 1
         }
         if [[ $proxy_state != listening\ * ]]; then
-            print -ru2 -- "c: $proxy_file exists, but cog proxy status says: $proxy_state; run cog proxy enable to repair it, or cog proxy disable for the Mac's own login"
+            print -ru2 -- "$launcher: $proxy_file exists, but cog proxy status says: $proxy_state; run cog proxy enable to repair it, or cog proxy disable for the Mac's own login"
             return 1
         fi
         (
@@ -532,9 +528,12 @@ _startup_overrides() {
             unsetopt xtrace
             local proxy_url
             # return, not exit: exit in a subshell runs zshexit_functions.
-            proxy_url=$(<"$proxy_file") || return 1
+            { proxy_url=$(<"$proxy_file") } 2>/dev/null || {
+                print -ru2 -- "$launcher: cannot read $proxy_file: run cog proxy enable to repair it, or cog proxy disable for the Mac's own login"
+                return 1
+            }
             if [[ -z $proxy_url || $proxy_url == *[[:space:]]* ]]; then
-                print -ru2 -- "c: $proxy_file must hold only the proxy URL"
+                print -ru2 -- "$launcher: $proxy_file must hold only the proxy URL"
                 return 1
             fi
             # These outrank the placeholder or choose another provider.
@@ -549,10 +548,29 @@ _startup_overrides() {
             export HTTPS_PROXY=$proxy_url
             export NODE_EXTRA_CA_CERTS=$HOME/.local/state/cog/ca.pem
             export CLAUDE_CODE_OAUTH_TOKEN=cog
-            _claude_start c '' "$@"
+            "$@"
         )
     }
+    c() {
+        # Linux skips the file test in _cog_proxied:
+        # test_the_throwaway_check_forks_nothing allows one -e test there, the
+        # marker test in _claude_start.
+        if [[ $OSTYPE != darwin* ]]; then
+            _claude_start c '' "$@"
+            return
+        fi
+        _cog_proxied c _claude_start c '' "$@"
+    }
     alias cw='c --worktree'
+    # A claude command that an interactive shell runs, such as claude --resume,
+    # takes the proxy too, so that the session does not fall back to the Mac's
+    # own login. Agents' commands keep the binary: Claude Code's shell snapshot
+    # comes from a shell that is not interactive, and its sandbox cannot read
+    # ~/.config/secrets, which _cog_proxied and cog proxy status need.
+    if [[ $OSTYPE == darwin* && -o interactive ]]; then
+        unalias claude 2>/dev/null || true
+        function claude { _cog_proxied claude command claude "$@" }
+    fi
 
     # The variables go in --settings, where they outrank the env in
     # ~/.claude/settings.json; exports would not. The key goes as the bearer
