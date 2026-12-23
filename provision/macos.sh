@@ -75,24 +75,31 @@ macos_defaults() {
     # is OKLCH (0.8633, 0.0695, 251.25). This is in linear RGB.
     # The sRGB equivalent is #dfecff.
     defaults write NSGlobalDomain AppleHighlightColor '0.56153 0.75605 1.01381 Other'
-    # Avoid having to sudo by checking this value before writing it. For some
-    # reason, 1.5 is stored as 1.496458570615034, so compare it as a number.
-    if [[ $(bc -e "abs($(defaults read com.apple.universalaccess mouseDriverCursorSize) - 1.5) < 0.01") != 1 ]]; then
-        sudo defaults write com.apple.universalaccess mouseDriverCursorSize -float 1.5
+    # Writing com.apple.universalaccess needs a terminal with Full Disk Access,
+    # so write only the values that differ. sudo does not help: root's `defaults`
+    # writes root's preferences, not this user's.
+    #
+    # For some reason, 1.5 is stored as 1.496458570615034, so compare it as a
+    # number.
+    if [[ $(bc -e "abs($(defaults read com.apple.universalaccess mouseDriverCursorSize 2>/dev/null || echo 0) - 1.5) < 0.01") != 1 ]]; then
+        defaults write com.apple.universalaccess mouseDriverCursorSize -float 1.5
     fi
 
     # Scroll zoom (https://unsung.aresluna.org/testing-tip-enable-the-zoom-peek-gesture/):
-    defaults write com.apple.universalaccess closeViewSmoothImages -bool true
     defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad HIDScrollZoomModifierMask -int 262144
     defaults write com.apple.AppleMultitouchTrackpad HIDScrollZoomModifierMask -int 262144
-    defaults write com.apple.universalaccess closeViewScrollWheelToggle -bool true
-    defaults write com.apple.universalaccess closeViewSmoothImages -bool false
+    if [[ "$(defaults read com.apple.universalaccess closeViewScrollWheelToggle 2>/dev/null)" != "1" ]]; then
+        defaults write com.apple.universalaccess closeViewScrollWheelToggle -bool true
+    fi
+    if [[ "$(defaults read com.apple.universalaccess closeViewSmoothImages 2>/dev/null)" != "0" ]]; then
+        defaults write com.apple.universalaccess closeViewSmoothImages -bool false
+    fi
 
     # Attempt to have the menu bar transparent, but not other things. This
     # doesn't entirely take effect immediately.
     reduce_transparency="$(defaults read com.apple.universalaccess reduceTransparency 2>/dev/null || true)"
     if [[ "$reduce_transparency" != "1" && "$reduce_transparency" != "true" ]]; then
-        sudo defaults write com.apple.universalaccess reduceTransparency true
+        defaults write com.apple.universalaccess reduceTransparency true
     fi
     defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -int 1
     defaults write NSGlobalDomain AppleEnableMenuBarTransparency -bool true
@@ -102,14 +109,14 @@ macos_defaults() {
     defaults write NSGlobalDomain com.apple.keyboard.fnState true
     sticky_key="$(defaults read com.apple.universalaccess stickyKey 2>/dev/null || true)"
     if [[ "$sticky_key" != "0" && "$sticky_key" != "false" ]]; then
-        sudo defaults write com.apple.universalaccess stickyKey false
+        defaults write com.apple.universalaccess stickyKey false
     fi
     sticky_key_beep="$(defaults read com.apple.universalaccess stickyKeyBeepOnModifier 2>/dev/null || true)"
     if [[ "$sticky_key_beep" != "0" && "$sticky_key_beep" != "false" ]]; then
-        sudo defaults write com.apple.universalaccess stickyKeyBeepOnModifier false
+        defaults write com.apple.universalaccess stickyKeyBeepOnModifier false
     fi
     if [[ "$(defaults read com.apple.universalaccess stickyKeysLocation 2>/dev/null)" != "1" ]]; then
-        sudo defaults write com.apple.universalaccess stickyKeysLocation -int 1
+        defaults write com.apple.universalaccess stickyKeysLocation -int 1
     fi
     defaults write NSGlobalDomain NSAutomaticPeriodSubstitutionEnabled -bool false
 
