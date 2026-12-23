@@ -139,6 +139,9 @@ from the same tap as bottles, so Homebrew's `rust` formula is not installed. The
 tap has bottles for Apple silicon on macOS 15 and later and for Linux on arm64
 and x86_64; anywhere else, Homebrew builds them from source with its `rust`.
 
+Provisioning removes the modules that no go command has used in 30 days from
+Go's module cache, and go downloads one again when a build needs it.
+
 With `dev`, provisioning also uninstalls each rustup toolchain pinned to a
 version or a date, as a project's `rust-toolchain.toml` names one, that nothing
 has run in 30 days, and clears bun's package cache. rustup installs a toolchain

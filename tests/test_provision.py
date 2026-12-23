@@ -968,8 +968,8 @@ def test_bundle_steps_and_comment() -> None:
     assert LINES[bundle + 1] == "brew bundle cleanup --force"
     assert "brew upgrade --formula" not in TEXT
     assert find(r"^uv cache prune") > bundle
-    assert LINES[find(r"^go clean -modcache")] == "go clean -modcache"
-    assert find(r'^\s+"\$HOME/bin/docker-prune"$') > find(r"^go clean -modcache")
+    assert LINES[find(r"^go_prune_modules")] == "go_prune_modules 30"
+    assert find(r'^\s+"\$HOME/bin/docker-prune"$') > find(r"^go_prune_modules")
 
 
 def test_toolchains_and_the_bun_cache_are_pruned_on_dev_only() -> None:
@@ -978,7 +978,7 @@ def test_toolchains_and_the_bun_cache_are_pruned_on_dev_only() -> None:
     assert LINES[prune + 1].strip() == "bun pm cache rm"
     assert (
         find(r'^\s+export PATH="\$rustup_prefix/bin:\$PATH"')
-        < find(r"^go clean -modcache")
+        < find(r"^go_prune_modules")
         < prune
     )
     assert sum("bun pm cache rm" in line for line in LINES) == 1
@@ -1387,7 +1387,7 @@ MACOS_SPINE = (
     "brew autoremove",
     "brew cleanup --prune=all",
     "uv cache prune",
-    "go clean -modcache",
+    "go_prune_modules 30",
     "rustup_prune_toolchains 30",
     "bun pm cache rm",
     '"$HOME/bin/docker-prune"',

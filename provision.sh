@@ -393,7 +393,7 @@ if [[ $HOME/src -ef /Volumes/Data/src ]]; then
 fi
 uv cache prune
 
-go clean -modcache
+go_prune_modules 30
 
 if modules_has "$modules_selection" dev; then
     rustup_prune_toolchains 30

@@ -1303,3 +1303,112 @@ def test_a_toolchain_without_a_bin_directory_fails(rustup: Rustup) -> None:
     (rustup.toolchains / f"1.99.1-{HOST}").mkdir()
     assert rustup.prune().returncode != 0
     assert rustup.uninstalls == []
+
+
+FAKE_GO_ENV = """#!/bin/sh
+[ "$*" = "env GOMODCACHE" ] && [ -z "${FAKE_GO_ENV_FAILS-}" ] && echo "$FAKE_GOMODCACHE"
+"""
+
+
+@final
+class GoModules:
+    def __init__(self, tmp_path: Path) -> None:
+        self.cache = tmp_path / "go mod"
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+        go = bin_dir / "go"
+        _ = go.write_text(FAKE_GO_ENV)
+        go.chmod(0o755)
+        self.env = {
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "FAKE_GOMODCACHE": str(self.cache),
+        }
+
+    def download(self, module: str, version: str, *, days_idle: float) -> list[Path]:
+        downloads = self.cache / "cache" / "download" / module / "@v"
+        downloads.mkdir(parents=True, exist_ok=True)
+        files = [downloads / f"{version}.{kind}" for kind in ("zip", "ziphash")]
+        accessed = (datetime.now(UTC) - timedelta(days=days_idle)).timestamp()
+        for path in files:
+            _ = path.write_text("")
+            os.utime(path, (accessed, accessed))
+        extracted = self.cache / f"{module}@{version}"
+        package = extracted / "package"
+        package.mkdir(parents=True)
+        _ = (package / "package.go").write_text("")
+        for directory in (package, extracted):
+            directory.chmod(0o555)
+        return [*files, extracted]
+
+    def prune(self, days: int = 30) -> subprocess.CompletedProcess[str]:
+        return bash(self.env, "go_prune_modules", str(days))
+
+
+@pytest.fixture
+def go_modules(tmp_path: Path) -> GoModules:
+    return GoModules(tmp_path)
+
+
+def test_only_unused_module_versions_are_removed(go_modules: GoModules) -> None:
+    unused = [
+        *go_modules.download("golang.org/x/text", "v0.41.0", days_idle=31),
+        *go_modules.download("github.com/!burnt!sushi/toml", "v1.6.0", days_idle=90),
+    ]
+    used = [
+        *go_modules.download("golang.org/x/text", "v0.44.0", days_idle=29),
+        *go_modules.download("golang.org/x/text/v2", "v2.0.0", days_idle=0),
+    ]
+    result = go_modules.prune()
+    assert result.returncode == 0, result.stderr
+    assert [path for path in unused if path.exists()] == []
+    assert [path for path in used if not path.exists()] == []
+
+
+def test_a_module_read_after_pruning_counts_as_used(go_modules: GoModules) -> None:
+    _, ziphash, _ = go_modules.download("golang.org/x/text", "v0.44.0", days_idle=8)
+    accessed = ziphash.stat().st_atime
+    assert go_modules.prune().returncode == 0
+    assert ziphash.stat().st_atime == accessed
+    _ = ziphash.read_text()
+    assert go_modules.prune(7).returncode == 0
+    assert ziphash.exists()
+
+
+def test_a_module_read_since_the_previous_run_stays(go_modules: GoModules) -> None:
+    files = go_modules.download("golang.org/x/text", "v0.44.0", days_idle=31)
+    _, ziphash, _ = files
+    accessed = ziphash.stat().st_atime
+    os.utime(ziphash, (accessed, accessed - 1))
+    assert go_modules.prune().returncode == 0
+    assert [path for path in files if not path.exists()] == []
+    assert go_modules.prune().returncode == 0
+    assert [path for path in files if path.exists()] == []
+
+
+def test_an_interrupted_removal_leaves_no_partial_module(
+    go_modules: GoModules, tmp_path: Path
+) -> None:
+    files = go_modules.download("golang.org/x/text", "v0.44.0", days_idle=31)
+    _, ziphash, extracted = files
+    rm = tmp_path / "bin" / "rm"
+    _ = rm.write_text("#!/bin/sh\nexit 1\n")
+    rm.chmod(0o755)
+    assert go_modules.prune().returncode != 0
+    assert not extracted.exists()
+    assert ziphash.exists()
+    rm.unlink()
+    assert go_modules.prune().returncode == 0
+    assert [path for path in files if path.exists()] == []
+    assert list(extracted.parent.iterdir()) == []
+
+
+def test_a_missing_module_cache_is_not_created(go_modules: GoModules) -> None:
+    assert go_modules.prune().returncode == 0
+    assert not go_modules.cache.exists()
+
+
+def test_a_failed_go_env_fails(go_modules: GoModules) -> None:
+    _, _, extracted = go_modules.download("golang.org/x/text", "v0.44.0", days_idle=31)
+    go_modules.env["FAKE_GO_ENV_FAILS"] = "1"
+    assert go_modules.prune().returncode != 0
+    assert extracted.exists()

@@ -288,6 +288,52 @@ rustup_prune_toolchains() {
     done
 }
 
+# usage: go_prune_modules DAYS
+# Removes each module version that no go command has used in DAYS days or since
+# the previous run from the module cache, judged by the access time of its
+# ziphash file, which go reads whenever it loads a package from the module. go
+# downloads the module again when something needs it. `go clean -modcache`
+# cannot do this: it removes the modules in use too, and fails when another go
+# command adds one meanwhile.
+go_prune_modules() {
+    local days=$1 cache downloads unused ziphash used module version dir doomed
+    cache=$(go env GOMODCACHE) || return 1
+    downloads=$cache/cache/download
+    [[ -d $downloads ]] || return 0
+    unused=$(find "$downloads" -name '*.ziphash' ! -atime "-$days") || return 1
+    while IFS= read -r ziphash; do
+        [[ -n $ziphash ]] || continue
+        # The modification time is no older than the previous run, which set it,
+        # so a later access time shows a read since that run. On APFS that is
+        # the first such read, not the last, so the module can be in use however
+        # old the access time is.
+        used=$(find "$ziphash" -neweram "$ziphash") || return 1
+        [[ -z $used ]] || continue
+        module=${ziphash#"$downloads/"}
+        module=${module%/@v/*}
+        version=${ziphash##*/}
+        version=${version%.ziphash}
+        dir=$cache/$module@$version
+        doomed=$dir.tmp-pruned
+        # go can take a partly deleted directory for the whole module, so the
+        # directory loses its name first. The ziphash goes last, so that the next
+        # run finishes a removal that was interrupted.
+        if [[ -d $dir ]]; then
+            mv "$dir" "$doomed" || return 1
+        fi
+        if [[ -d $doomed ]]; then
+            chmod -R u+w "$doomed" || return 1
+            rm -rf "$doomed" || return 1
+        fi
+        rm -f "${ziphash%hash}" || return 1
+        rm -f "$ziphash" || return 1
+    done <<<"$unused"
+    # APFS updates an access time only when it is older than the modification
+    # time, so without this the first use after a download would be the last one
+    # recorded.
+    find "$downloads" -name '*.ziphash' -exec touch -c -m {} +
+}
+
 # The directory that Oh My Zsh's generated completions live in, as .zshrc
 # computes it.
 completion_dir() {
