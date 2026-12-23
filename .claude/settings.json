@@ -175,7 +175,7 @@
   "awaySummaryEnabled": false,
   "skipWorkflowUsageWarning": true,
   "theme": "light",
-  "verbose": true,
+  "verbose": false,
   "autoCompactEnabled": true,
   "disableClaudeAiConnectors": true
 }
