@@ -25,6 +25,8 @@ together with the packages it needs.
 1. `git clone https://github.com/shields/dotfiles.git ~/src/github.com/shields/dotfiles`
    (macOS offers to install git with the command line tools the first time you
    run it)
+1. In System Settings > Privacy & Security > Full Disk Access, turn on
+   access for the terminal app, then quit and reopen it
 1. `cd ~/src/github.com/shields/dotfiles`
 1. `./provision.sh`
 1. Reboot

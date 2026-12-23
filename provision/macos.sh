@@ -17,6 +17,16 @@
 # Call these as plain statements. Inside a function that is called as `fn &&`,
 # `fn ||` or `if fn`, errexit is off, so a failing command would not stop the run.
 
+macos_require_full_disk_access() {
+    # File permissions let every user read this database, but macOS opens it
+    # only for an app with Full Disk Access.
+    if ! head -c 1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null; then
+        echo "provision.sh: the app running this terminal needs Full Disk Access, without which macOS refuses to change some apps' settings." >&2
+        echo "Turn it on in System Settings > Privacy & Security > Full Disk Access, then quit and reopen the app. If this is a terminal multiplexer, run provision.sh outside it: its background server can be the app that lacks the access." >&2
+        return 1
+    fi
+}
+
 macos_preflight() {
     softwareupdate --install --recommended
 
@@ -75,9 +85,8 @@ macos_defaults() {
     # is OKLCH (0.8633, 0.0695, 251.25). This is in linear RGB.
     # The sRGB equivalent is #dfecff.
     defaults write NSGlobalDomain AppleHighlightColor '0.56153 0.75605 1.01381 Other'
-    # Writing com.apple.universalaccess needs a terminal with Full Disk Access,
-    # so write only the values that differ. sudo does not help: root's `defaults`
-    # writes root's preferences, not this user's.
+    # Writing com.apple.universalaccess needs Full Disk Access. sudo is no
+    # substitute: root's `defaults` writes root's preferences, not this user's.
     #
     # For some reason, 1.5 is stored as 1.496458570615034, so compare it as a
     # number.

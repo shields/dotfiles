@@ -64,6 +64,9 @@ fi
 if [[ $modules_status -ne 0 ]]; then
     exit "$modules_status"
 fi
+if [[ $os == macos ]]; then
+    macos_require_full_disk_access
+fi
 # Before the selection is saved, so that rerunning the same command retries a
 # failed removal, and before brew bundle cleanup removes rustup with dev.
 if [[ -n $modules_dropped && $have_brew -eq 1 ]]; then

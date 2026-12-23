@@ -48,6 +48,7 @@ LINES = TEXT.splitlines()
 MACOS_GUARD = "if [[ $os == macos ]]; then"
 LINUX_GUARD = "if [[ $os == linux ]]; then"
 MACOS_FUNCTIONS = (
+    "macos_require_full_disk_access",
     "macos_preflight",
     "macos_xcode",
     "macos_login_shell",
@@ -447,6 +448,7 @@ def test_macos_functions_are_called_in_the_original_order() -> None:
     calls = [find(rf"^\s+{name}$") for name in MACOS_FUNCTIONS]
     assert calls == sorted(calls)
     (
+        full_disk_access,
         preflight,
         xcode,
         login_shell,
@@ -455,6 +457,8 @@ def test_macos_functions_are_called_in_the_original_order() -> None:
         emacs_app,
         finish,
     ) = calls
+    assert find(r'^    exit "\$modules_status"$') < full_disk_access
+    assert full_disk_access < find(r"dropped_packages_remove")
     analytics = find(r"^brew analytics off")
     oh_my_zsh = find(r"Oh My Zsh installation")
     assert analytics < preflight < oh_my_zsh < xcode
@@ -2006,6 +2010,40 @@ sudo() {
 }
 macos_claude_model_pricing
 """
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_provisioning_stops_without_full_disk_access(
+    tmp_path: Path, *, readable: bool
+) -> None:
+    database = tmp_path / "TCC.db"
+    if readable:
+        _ = database.write_text("SQLite format 3")
+    source = "/Library/Application Support/com.apple.TCC/TCC.db"
+    text = MACOS.read_text()
+    assert source in text
+    script = tmp_path / "macos.sh"
+    _ = script.write_text(text.replace(source, str(database)))
+    result = subprocess.run(
+        [
+            "/bin/bash",
+            "-c",
+            (
+                'set -euo pipefail\nsource "$1"\n'
+                "macos_require_full_disk_access\necho continued"
+            ),
+            "bash",
+            str(script),
+        ],
+        env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.stdout == ("continued\n" if readable else "")
+    assert result.returncode == (0 if readable else 1)
+    assert ("Full Disk Access" in result.stderr) == (not readable)
 
 
 def run_model_pricing(tmp_path: Path) -> tuple[Path, list[str]]:
