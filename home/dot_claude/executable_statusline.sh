@@ -270,6 +270,14 @@ select(valid)
     .now as $now
     | def left($exp; $win): ((($exp - $now) / 1000) | floor | clamp(0; $win));
       def used: (. * 100) | round | clamp(0; 100);
+      def depleted: . >= 98;
+      def reading($b):
+          [.buckets[] | select(.bucket == $b and .expires > $now)][0];
+      def repeats_week($s):
+          .hold == "limit" and .holdEstimated == false and $s >= 3600 and $s <= 604800
+          and (reading("7d") as $r
+               | $r.expires == .heldUntil and $r.estimated == false
+                 and ($r.utilization | used | depleted));
       (.accounts | map(select(.heldUntil != null and .heldUntil > $now
           and .hold == "refused" | not))) as $serving
       | def window($b; $win):
@@ -277,8 +285,7 @@ select(valid)
            | (if .heldUntil == null or .heldUntil <= $now then 0
               elif .holdEstimated == true then $win
               else left(.heldUntil; $win) end) as $h
-           | ([.buckets[] | select(.bucket == $b and .expires > $now)]
-              | .[0]) as $r
+           | reading($b) as $r
            | if $r == null then
                  {read: false, u: 0, ue: 0, a: $h, c: 100, x: null, reset: null}
              else
@@ -292,7 +299,7 @@ select(valid)
           | ($items | map(.u) | add // 0) as $su
           | ($items | map(.ue) | add // 0) as $d
           | {read: any($items[]; .read),
-             left: ([$items[].x | values] | sort),
+             left: ($items | map(select(.x != null)) | sort_by(.x)),
              total: ([$items[] | select(.a == 0 or .a < $end) | .c] | add // 0),
              ahead: ([$items[].a | select(. < $end)] + [$end]
                  | any(.[]; . as $t
@@ -305,18 +312,21 @@ select(valid)
       | [ (if $five.read then
               [remaining($five),
                ($five.left | select(. != [])
-                | map("\(. / 3600 | floor):\(. % 3600 / 60 | floor | two)") | join("/"))]
+                | map("\(.x / 3600 | floor):\(.x % 3600 / 60 | floor | two)") | join("/"))]
               | join(" ")
            else empty end),
           (if $week.read then remaining($week) else empty end),
-          (if $fable.read then "F.\(remaining($fable))" else empty end),
+          (if $fable.read then "ƒ\(remaining($fable))" else empty end),
           (if $week.left != [] then
-              "\($week.left | map(. / 3600 | floor | tostring) | join("/"))h"
+              $week.left
+              | map("\(if .u | depleted then "○" else "●" end)\(.x / 3600 | floor)")
+              | join("/") + "h"
            else empty end)
         ] as $usage
       | ([.accounts[] | select(.heldUntil != null and .heldUntil > $now)]
          | sort_by(.heldUntil)
          | map((((.heldUntil - $now) / 1000) | floor) as $s
+               | select(repeats_week($s) | not)
                | "\(if .hold == "refused" then "401" else "out" end) \(if $s >= 3600 then "\($s / 3600 | floor)h" else "\($s / 60 | floor)m" end)"))
         as $holds
       | (if $usage != [] then [$usage | join(" ")]

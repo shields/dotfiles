@@ -61,23 +61,25 @@ lists the other limits.
 
 ## The status line in a pooled session
 
-A session through the gateway's pool shows one segment for the whole pool in
-place of the five-hour, week and Fable segments, then one for each account the
-gateway has stopped using. Three accounts, one of them with no five-hour
-reading, can show:
+A session through the gateway's pool shows the pool's usage followed by any
+account holds. Three accounts, one of them with no five-hour reading, can show:
 
-    287% 2:30/4:12 142% F.204% 37/124/166h
+    287% 2:30/4:12 142% ƒ204% ○37/●124/●166h
 
 - `287% 2:30/4:12` is the percent left in the five-hour windows, summed over the
   accounts, with the time to each reset.
-- `142%` is the week's sum, `F.204%` Fable's, and `37/124/166h` the hours left
-  in each account's week, soonest first.
+- `142%` is the weekly quota left across the pool and `ƒ204%` is Fable's.
+- `○37/●124/●166h` lists the hours until each weekly reset, soonest first.
+  `○` means the account has 0–2% of its weekly quota left. `●` means it has
+  more than 2% left.
 - A sum in bold means that, at the pool's rate of use, it runs out before any
   account resets that window.
 - `??` in place of the sums means that no account has a reading of any window.
-- `out 62h` (or `42m`) is a segment for an account whose limit rejected a
-  request, with the time until the gateway uses it again, and `401 9m` is one
-  whose token was refused. The account that comes back soonest is first.
+- `out 62h` means the gateway hit an account's limit and can try it again in
+  62 hours. The line omits `out` when the hold ends exactly at that account's
+  `○` reset and both times are confirmed. Holds under an hour still show
+  minutes, as in `out 42m`.
+- `401 9m` means the account's token was refused. Holds appear soonest first.
 - `pool ??` means the gateway's answer was missing or malformed, and the
   session's own five-hour and week segments stay beside it, as they do with a
   gateway that predates the answer's current fields. `pool unusable` means the
