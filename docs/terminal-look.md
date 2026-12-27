@@ -30,6 +30,16 @@ some saturation. Generate it after changing Ghostty's colors:
 bun run tools/herdr-theme.ts > home/dot_config/herdr-app/themes/shields.json
 ```
 
+macOS font smoothing thickens strokes, more for lighter text colors. iTerm2
+turns it off on Retina displays and Ghostty turns it off by default. Herdr
+leaves it on and has no setting for it, so `provision/macos.sh` sets
+`AppleFontSmoothing` to 0 in Herdr's own preferences, `dev.herdr.app`, which
+turns it off for the whole app, panels included. Herdr reads the value when it
+starts. With smoothing on, black text at this font and size has about 19% more
+ink. Herdr and Ghostty also center this font's 14.4-pixel advance in the 14-pixel
+cell, which moves glyphs 0.2 pixels left of where iTerm2 draws them; Herdr
+rounds that to a quarter of a pixel.
+
 `tests/test_terminal_look.py` checks that Ghostty's colors are the iTerm2
 profile's, that the Herdr theme is up to date, and that Herdr's font and
 minimum contrast are Ghostty's. Herdr has no setting for the colors of the text

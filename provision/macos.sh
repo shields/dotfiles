@@ -195,6 +195,10 @@ macos_defaults() {
     defaults write com.apple.finder ShowPathbar -bool true
     defaults write com.apple.finder QuitMenuItem -bool true
 
+    # Herdr has no setting for font smoothing, which draws its text heavier than
+    # iTerm2's and Ghostty's.
+    defaults write dev.herdr.app AppleFontSmoothing -int 0
+
     # Menu bar clock preferences; see https://github.com/tech-otaku/menu-bar-clock
     #
     # The format string here is not used literally, and only certain complete
