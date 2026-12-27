@@ -81,6 +81,8 @@ macos_defaults() {
     defaults write NSGlobalDomain NSMenuEnableActionImages -bool false
     defaults write NSGlobalDomain NSScrollAnimationEnabled -bool false
     defaults write NSGlobalDomain NSWindowResizeTime -float 0.001
+    # Font smoothing thickens strokes; see docs/terminal-look.md.
+    defaults write NSGlobalDomain AppleFontSmoothing -int 0
     # A lighter blue than standard '0.698039 0.843137 1.000000 Blue', which
     # is OKLCH (0.8633, 0.0695, 251.25). This is in linear RGB.
     # The sRGB equivalent is #dfecff.
@@ -194,10 +196,6 @@ macos_defaults() {
     defaults write com.apple.finder DisableAllAnimations -bool true
     defaults write com.apple.finder ShowPathbar -bool true
     defaults write com.apple.finder QuitMenuItem -bool true
-
-    # Herdr has no setting for font smoothing, which draws its text heavier than
-    # iTerm2's and Ghostty's.
-    defaults write dev.herdr.app AppleFontSmoothing -int 0
 
     # Menu bar clock preferences; see https://github.com/tech-otaku/menu-bar-clock
     #
