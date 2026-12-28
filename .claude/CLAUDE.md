@@ -23,13 +23,18 @@ limitations under the License.
 - After a code change, review it once before committing (not for merges,
   rebases, cherry-picks or conflict resolution, report-only or analysis work,
   or work you do as a subagent unless your brief asks):
-  - Run `review-with opus max --fix` only for diffs that change how code
-    handles data an untrusted party controls (a guest VM, a network peer, a
-    webhook or message payload, an uploaded file), or that change
+  - Run `review-with opus max --fix` only when a substantial part of the diff
+    changes code that parses, validates, authorizes, renders or executes input
+    from a party that could attack (a guest VM, a network peer, a webhook or
+    message payload, an uploaded file), or code that implements
     authentication, cryptography or secret handling.
   - Run `review-with fable xhigh --fix` for other changes to logic or
-    behavior, including access-control policy, locking and concurrency, and
-    database schemas and migrations.
+    behavior, including access-control policy, locking and concurrency,
+    database schemas and migrations, logic over data already validated and
+    stored, and configuration that wires an existing secret or key (CI
+    workflows, deploy scripts, key lists, firewall rules). A later commit that
+    fixes what a review found, if it is more than a small change, gets this
+    review too, even in code that would otherwise get `max`.
   - Start `review-with` with the Bash tool's `run_in_background`, since a review
     outlasts a foreground command, and don't edit, test or commit in the tree
     it reviews until it finishes: it applies its fixes there. It reviews in a
