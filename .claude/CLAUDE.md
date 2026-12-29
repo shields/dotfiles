@@ -37,7 +37,11 @@ limitations under the License.
     review too, even in code that would otherwise get `max`.
   - Start `review-with` with the Bash tool's `run_in_background`, since a review
     outlasts a foreground command, and don't edit, test or commit in the tree
-    it reviews until it finishes: it applies its fixes there. It reviews in a
+    it reviews until it finishes: it applies its fixes there. Call it by its
+    bare name as the whole command, and name another directory with `-C DIR`:
+    a `cd`, another command, a pipe, a redirection other than `2>&1`, a command
+    substitution or a full path to `review-with` keeps the call in the
+    sandbox, where the review cannot reach its model. It reviews in a
     new `claude -p` session, the only way to run the review on a model other
     than this session's subagent model. That session does not see this
     conversation, so pass any context the review needs as further arguments,
