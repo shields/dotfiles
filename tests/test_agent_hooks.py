@@ -409,6 +409,7 @@ def test_claude_sandbox_is_enforced_and_narrow() -> None:
     sandbox = claude_settings()["sandbox"]
     assert sandbox["enabled"] is True
     assert sandbox["failIfUnavailable"] is True
+    assert sandbox["excludedCommands"] == ["review-with *"]
     filesystem = cast("dict[str, list[str]]", sandbox["filesystem"])
     # .zshrc evals files from ~/.cache/zsh, so ~/.cache must not be writable.
     assert sorted(filesystem["allowWrite"]) == sorted(ALLOW_WRITE)

@@ -139,10 +139,11 @@ Wrangler and cloudflared keep the user's own logins, and of `~/.config/secrets`
 and `~/.config/lgtmcp` (`CREDENTIAL_DIRECTORIES` in `tools/configure_codex.py`).
 `permissions.deny` in `.claude/settings.json` adds a `Read` rule for each, since
 a sandbox `denyRead` entry does not stop Claude Code's Read tool. An agent
-cannot act as the user with Cloudflare unless Claude Code retries a failed
-command outside its sandbox. A set `XDG_CONFIG_HOME` moves cf's directory to
-`$XDG_CONFIG_HOME/cloudflare`, which the denials cover only if it is
-`~/.config`.
+cannot act as the user with Cloudflare unless Claude Code runs a command outside
+its sandbox: a failed command that it retries there, or `review-with`, which
+`sandbox.excludedCommands` in `.claude/settings.json` names. A set
+`XDG_CONFIG_HOME` moves cf's directory to `$XDG_CONFIG_HOME/cloudflare`, which
+the denials cover only if it is `~/.config`.
 
 What the token allows is what an agent can do with Cloudflare, however it runs
 cf or Wrangler, and the agent can read the token itself. Create it in the

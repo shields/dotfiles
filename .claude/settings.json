@@ -136,6 +136,7 @@
     "enabled": true,
     "failIfUnavailable": true,
     "autoAllowBashIfSandboxed": true,
+    "excludedCommands": ["review-with *"],
     "network": {
       "allowLocalBinding": true,
       "allowMachLookup": ["org.chromium.Chromium.MachPortRendezvousServer.*"]

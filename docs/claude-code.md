@@ -27,9 +27,10 @@ are functions in `home/dot_zshrc`. The gateway they mention is `cog`'s, in
 Anthropic-compatible API, and `cgw` is `cg --worktree`. It needs a Fireworks API
 key in `~/.config/secrets/FIREWORKS_API_KEY` (mode 0600), which it passes only
 to that `claude`, in place of the Claude login. Outside a throwaway VM the
-sandbox hides the key from the commands that `claude` runs, but its hooks and
-MCP servers inherit it. In a VM made by `cog` the file holds a placeholder that
-the gateway replaces, or is absent and `cg` fails.
+sandbox hides the key from the commands that `claude` runs in it, but its hooks,
+its MCP servers and a command that it runs outside the sandbox, such as
+`review-with`, inherit it. In a VM made by `cog` the file holds a placeholder
+that the gateway replaces, or is absent and `cg` fails.
 
 Every model alias maps to `accounts/fireworks/models/glm-5p3`, and so does every
 subagent, whatever model it names. The status line's cost is at Fireworks'
