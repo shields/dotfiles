@@ -13,7 +13,6 @@
 # limitations under the License.
 
 tap "anthropics/tap"
-tap "golangci/tap"
 tap "oven-sh/bun"
 tap "shields/tap"
 brew "actionlint"
@@ -65,7 +64,6 @@ brew "wdiff"
 brew "websocat"
 brew "yaml-language-server"
 brew "zizmor"
-brew "golangci/tap/golangci-lint", trusted: true
 brew "oven-sh/bun/bun", trusted: true
 brew "shields/tap/freshl", trusted: true
 brew "shields/tap/ghist", trusted: true
