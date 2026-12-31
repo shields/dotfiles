@@ -31,8 +31,8 @@ limitations under the License.
   `make setup` installs the locked dependencies. `DOTFILES_FAIL_ON_SKIP=1` makes
   any skipped pytest test fail the run, so a test that needs a new tool needs it
   added to the script, not a skip. Zsh tests have no skip mechanism; keep it
-  that way. `tools/cf-version` pins cf; bump it by hand. `zizmor.yml` audits
-  the workflows.
+  that way. `tools/cf-version` pins cf; bump it by hand. The script pins chezmoi,
+  and Renovate updates it. `zizmor.yml` audits the workflows.
 - **Formatting**: `make lint` runs `bun fmt --check` and `make fmt` runs
   `bun fmt`, so both cover every file type Bun's formatter supports except what
   `.gitignore` and `.prettierignore` list, which includes TOML. A Bun bump that

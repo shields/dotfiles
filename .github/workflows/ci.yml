@@ -32,6 +32,8 @@ jobs:
           bun-version-file: package.json
           no-cache: true
       - run: make ci-tools
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: setup
         run: make setup
       - run: make actions-lock-install
