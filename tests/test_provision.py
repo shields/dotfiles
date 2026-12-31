@@ -2106,6 +2106,14 @@ def test_ci_and_the_linux_test_image_install_the_one_pinned_cf() -> None:
     ]
 
 
+def test_renovate_can_update_the_chezmoi_that_ci_installs() -> None:
+    match_string = r"chezmoi_version=(?<currentValue>v[\d.]+)"
+    renovate = (REPO / ".github/renovate.json5").read_text()
+    assert f"matchStrings: [{json.dumps(match_string)}]" in renovate
+    ci_tools = (REPO / "tools/install_ci_tools.sh").read_text()
+    assert len(re.findall(match_string.replace("?<", "?P<"), ci_tools)) == 1
+
+
 @pytest.mark.parametrize(
     ("dropped", "have_brew", "called"),
     [("dev", "1", True), ("", "1", False), ("dev", "0", False)],

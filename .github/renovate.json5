@@ -2,6 +2,15 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["github>shields/right-answers//renovate/base.json5"],
   lockFileMaintenance: { automerge: true },
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^tools/install_ci_tools\\.sh$/"],
+      matchStrings: ["chezmoi_version=(?<currentValue>v[\\d.]+)"],
+      datasourceTemplate: "github-releases",
+      depNameTemplate: "twpayne/chezmoi",
+    },
+  ],
   packageRules: [
     {
       description: "Automerge dev dependencies",
