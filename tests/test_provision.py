@@ -1976,6 +1976,11 @@ def test_provision_chezmoi_apply_reports_failures(
         template = chezmoi.source / "home/dot_gitconfig.tmpl"
         _ = template.write_text(template.read_text() + '{{ fail "template failure" }}')
     start = find(r"^if ! chezmoi ")
+    # provision.sh has created ~/.config by this line. Chezmoi makes a missing
+    # one itself, mode 0700, to hold its state, and then reports it as a
+    # conflict with the directory it installs.
+    assert find(r"^modules_persist ") < start
+    (chezmoi.home / ".config").mkdir()
     snippet = "\n".join([LINES[start], *block(start), "fi"])
     result = subprocess.run(
         ["/bin/bash", "-c", f"set -euo pipefail\n{snippet}\necho finished"],
