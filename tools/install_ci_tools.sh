@@ -21,7 +21,7 @@
 set -euo pipefail
 
 cf_version=$(<"$(dirname "${BASH_SOURCE[0]}")/cf-version")
-chezmoi_version=v2.75.0
+chezmoi_version=v2.75.1
 
 brew_prefix=/home/linuxbrew/.linuxbrew
 local_prefix=$HOME/.local
